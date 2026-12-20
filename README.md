@@ -95,3 +95,7 @@ The renders are made by [tools/showcase](tools/showcase).
 | `js/view3d.js` | 3D view |
 | `js/chart.js`, `js/core.js` | Chart drawing and shared helpers |
 | `showcase/`, `tools/showcase/` | Example renders, and the scripts that make them |
+
+## License
+
+[MIT](LICENSE): free to use, copy, modify and share.
