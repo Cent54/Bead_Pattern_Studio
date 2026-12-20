@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bead pattern studio</title>
+<meta name="claude:search" content="A bead pattern maker for loom, peyote and brick stitch bracelets. Generate patterns from layers (stars, hearts, flowers, zigzags, lattices, moon phases, camo, text) or draw bead by bead on a grid, try colourways, import a picture, and preview the bracelet in 3D as a flat strip, cuff, bangle or wrap. Includes bead counts, a row-by-row bead-along tracker, a full-screen bead-by-bead making mode with read-aloud and auto-advance, and printable chart export. Patterns include houndstooth, tartan, gingham, Greek key, Aztec steps, mermaid scales, honeycomb, stained glass, ombré gradients, evil eye, Morse code messages and many pixel motifs. Similar to a seed bead graph paper or loom pattern designer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<claude-header id="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="var(--ink)"><rect x="3" y="6" width="7" height="6" rx="2"/><rect x="12.5" y="6" width="7" height="6" rx="2" fill="var(--accent)"/><rect x="22" y="6" width="7" height="6" rx="2"/><rect x="3" y="13" width="7" height="6" rx="2" fill="var(--accent)"/><rect x="12.5" y="13" width="7" height="6" rx="2" fill="var(--gold)"/><rect x="22" y="13" width="7" height="6" rx="2" fill="var(--accent)"/><rect x="3" y="20" width="7" height="6" rx="2"/><rect x="12.5" y="20" width="7" height="6" rx="2" fill="var(--accent)"/><rect x="22" y="20" width="7" height="6" rx="2"/></g></svg>
+    <h1>Bead pattern studio</h1>
+  </div>
+  <input id="docName" class="name" aria-label="Pattern name" maxlength="60" spellcheck="false">
+  <div class="hb">
+    <button id="undoBtn" class="ib" title="Undo (Ctrl+Z)" aria-label="Undo"></button>
+    <button id="redoBtn" class="ib" title="Redo (Ctrl+Y)" aria-label="Redo"></button>
+    <button id="surpriseBtn" class="btn" title="Generate a new random design (Q)">Surprise me</button>
+    <button id="makeBtn" class="btn acc" title="Make the bracelet bead by bead (K)">Make it</button>
+    <button id="libBtn" class="btn" title="Library (Ctrl+O, save with Ctrl+S)">Library</button>
+    <button id="exportBtn" class="btn" title="Export (Ctrl+E)">Export</button>
+    <button id="keysBtn" class="ib" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+  </div>
+</claude-header>
+
+<main id="app">
+  <aside id="side" aria-label="Pattern tools">
+    <div class="tabs" role="tablist" id="tabs">
+      <button role="tab" data-tab="designs" id="tab-designs">Designs</button>
+      <button role="tab" data-tab="layers" id="tab-layers">Layers</button>
+      <button role="tab" data-tab="draw" id="tab-draw">Draw</button>
+      <button role="tab" data-tab="colors" id="tab-colors">Colours</button>
+      <button role="tab" data-tab="image" id="tab-image">Image</button>
+      <button role="tab" data-tab="setup" id="tab-setup">Setup</button>
+    </div>
+
+    <section class="pane" data-pane="designs">
+      <p class="lead">Start from a design, then change its layers, colours and size. Every design is built from layers you can edit.</p>
+      <div class="gencard">
+        <b>Pattern generators</b>
+        <div class="genrow"><select id="genStyle" aria-label="Ancient or tribal style"></select><button id="genLang" class="btn sm acc">Write a pattern</button></div>
+        <div class="genrow"><select id="genForm" aria-label="Kind of geometry"></select><button id="genGeo" class="btn sm acc">Random geometry</button></div>
+        <div class="genrow"><select id="genEng" aria-label="Pattern engine"></select><button id="genRun" class="btn sm acc">Run engine</button></div>
+        <p class="hint">Each click makes a new design. Change its script or settings in the Layers tab.</p>
+      </div>
+      <div id="recipeTags" class="chips tags" aria-label="Filter designs"></div>
+      <div id="recipes" class="recipes"></div>
+    </section>
+
+    <section class="pane" data-pane="layers">
+      <p class="lead">Layers paint from top to bottom. Hand edits from the Draw tab sit on top and survive changes here.</p>
+      <div id="layers"></div>
+      <div class="addrow">
+        <select id="addType" aria-label="Layer type"></select>
+        <button id="addLayer" class="btn acc">Add layer</button>
+      </div>
+      <div id="handEdits" class="note"></div>
+    </section>
+
+    <section class="pane" data-pane="draw">
+      <h3>Tools</h3>
+      <div id="toolGrid" class="toolgrid"></div>
+      <p class="hint" id="toolHint"></p>
+      <h3>Mirror while drawing</h3>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" id="symX"> Across the band</label>
+        <label class="chip"><input type="checkbox" id="symY"> End to end</label>
+        <label class="chip"><input type="checkbox" id="repSync"> Every repeat</label>
+        <label class="chip"><input type="checkbox" id="shapeFill"> Filled shapes</label>
+      </div>
+      <p class="hint">“Every repeat” copies each bead you draw into all repeats; set the repeat length in Setup.</p>
+      <h3>Stamp</h3>
+      <div class="field"><span>Motif</span><button id="stampMotif" class="motifbtn"></button></div>
+      <label class="pr"><span>Size</span><input type="range" id="stampSize" min="3" max="40" step="1" value="7"><output for="stampSize"></output></label>
+      <label class="pr"><span>Pixel scale</span><input type="range" id="stampScale" min="1" max="4" step="1" value="1"><output for="stampScale"></output></label>
+      <div class="field"><span>Style</span><select id="stampStyle"></select></div>
+      <div class="field"><span>Turn</span><select id="stampRot"><option value="0">Upright</option><option value="90">Turned right</option><option value="180">Upside down</option><option value="270">Turned left</option></select></div>
+      <label class="chip"><input type="checkbox" id="stampAccent" checked> Use 2nd colour for accents</label>
+      <h3>Text</h3>
+      <div class="field"><span>Text</span><input id="stampText" value="LOVE" maxlength="40"></div>
+      <div class="field"><span>Letters</span><select id="stampFont"><option value="large">Large (7 tall)</option><option value="small">Small (5 tall)</option><option value="large2">Extra large (14 tall)</option></select></div>
+      <h3>Selection</h3>
+      <div class="btnrow" id="selBtns">
+        <button class="btn sm" data-sel="copy">Copy</button>
+        <button class="btn sm" data-sel="cut">Cut</button>
+        <button class="btn sm" data-sel="paste">Paste</button>
+        <button class="btn sm" data-sel="flipA">Flip along</button>
+        <button class="btn sm" data-sel="flipX">Flip across</button>
+        <button class="btn sm" data-sel="clear">Clear</button>
+        <button class="btn sm" data-sel="repeat">Repeat to the ends</button>
+        <button class="btn sm" data-sel="motif">Save as motif</button>
+      </div>
+      <p class="hint" id="selHint">Drag with the Select tool to pick an area.</p>
+    </section>
+
+    <section class="pane" data-pane="colors">
+      <h3>Palette</h3>
+      <p class="hint">Click a colour to draw with it, right-click for the 2nd colour. Changing a colour recolours the whole pattern.</p>
+      <div id="palette" class="palette"></div>
+      <div id="palEdit" class="paledit"></div>
+      <div class="btnrow">
+        <button class="btn sm" id="palAdd">Add colour</button>
+        <button class="btn sm" id="palShuffle">Shuffle colours</button>
+        <button class="btn sm" id="palInvert">Swap light and dark</button>
+        <button class="btn sm" id="palPrune">Remove unused</button>
+      </div>
+      <label class="pr"><span>Shift all hues</span><input type="range" id="hueShift" min="-180" max="180" step="5" value="0"><output for="hueShift"></output></label>
+      <div id="harmCard" class="harmcard">
+        <h3>Colour harmony</h3>
+        <p class="hint">Pick a base colour in a perceptual colour space, where equal steps look equally different. Out-of-range colours are greyed. The rule builds a palette around it.</p>
+        <canvas id="okPlane" width="300" height="150" tabindex="0" aria-label="Lightness (up) and colourfulness (right) of the base colour. Arrow keys move it."></canvas>
+        <input type="range" id="okHue" class="huebar" min="0" max="359" aria-label="Hue">
+        <div class="okrow"><i id="okSw"></i><input id="okHex" maxlength="7" aria-label="Base colour hex" spellcheck="false"><small id="okName"></small></div>
+        <div class="field"><span>Rule</span><select id="harmRule"></select></div>
+        <div class="field"><span>Background</span><select id="harmGround"><option value="auto">Automatic</option><option value="dark">Dark neutral</option><option value="light">Light neutral</option><option value="harmony">From the harmony</option></select></div>
+        <label class="pr"><span>Colours</span><input type="range" id="harmN" min="2" max="10" value="5"><output for="harmN"></output></label>
+        <label class="pr"><span>Hue spread</span><input type="range" id="harmSpread" min="10" max="60" step="5" value="30"><output for="harmSpread"></output></label>
+        <label class="chip"><input type="checkbox" id="harmSmart" checked> Give touching colours the most contrast</label>
+        <div id="harmChips" class="hchips"></div>
+        <canvas id="harmPrev" class="harmprev" aria-label="Preview of the band in these colours"></canvas>
+        <div class="btnrow"><button class="btn sm acc" id="harmApply">Use these colours</button><button class="btn sm" id="harmRandom">Surprise colours</button><button class="btn sm" id="harmFrom">Start from 1st colour</button><button class="btn sm" id="harmFix">Fix low contrast</button></div>
+        <p class="hint" id="harmInfo"></p>
+      </div>
+      <h3>Colourways</h3>
+      <p class="hint">The same pattern in other colours. Click one to use it.</p>
+      <div id="colorways" class="colorways"></div>
+    </section>
+
+    <section class="pane" data-pane="image">
+      <p class="lead">Turn a picture into beads. It is sampled at the band's width and matched to bead colours.</p>
+      <label class="drop" id="imgDrop">
+        <input type="file" id="imgFile" accept="image/*">
+        <span id="imgDropText">Choose or drop a picture</span>
+      </label>
+      <div class="field"><span>Colours</span><input type="range" id="imgK" min="2" max="16" value="6"><output for="imgK"></output></div>
+      <div class="field"><span>Palette</span><select id="imgPal"><option value="new">New colours from the picture</option><option value="current">Current palette</option></select></div>
+      <div class="field"><span>Dither</span><select id="imgDither"><option value="none">None (clean shapes)</option><option value="fs">Diffusion (smooth shading)</option><option value="ordered">Ordered dots</option></select></div>
+      <div class="field"><span>Length</span><select id="imgLen"><option value="image">Match the picture</option><option value="keep">Keep current length</option></select></div>
+      <div class="field"><span>Turn</span><select id="imgRot"><option value="0">As is (left to right along the band)</option><option value="90">Turned</option></select></div>
+      <canvas id="imgPrev" class="imgprev" width="600" height="80"></canvas>
+      <div class="btnrow">
+        <button class="btn acc" id="imgApply" disabled>Use as pattern</button>
+        <button class="btn" id="imgAdd" disabled>Add as a layer</button>
+      </div>
+    </section>
+
+    <section class="pane" data-pane="setup">
+      <h3>Size</h3>
+      <div class="field"><span>Width (beads across)</span><div class="num"><button class="ib sm" data-step="w:-1" aria-label="Narrower">−</button><input type="number" id="wIn" min="1" max="120"><button class="ib sm" data-step="w:1" aria-label="Wider">+</button></div></div>
+      <div class="field"><span>Length (rows)</span><div class="num"><button class="ib sm" data-step="h:-5" aria-label="Shorter">−</button><input type="number" id="hIn" min="1" max="1500"><button class="ib sm" data-step="h:5" aria-label="Longer">+</button></div></div>
+      <div class="field"><span>Stitch</span><select id="stitchSel"></select></div>
+      <div class="field"><span>Bead</span><select id="beadSel"></select></div>
+      <h3>Fit a wrist</h3>
+      <div class="field"><span>Wrist (cm)</span><input type="number" id="wristIn" min="10" max="30" step="0.5" value="16"></div>
+      <div class="field"><span>Ease (cm)</span><input type="number" id="easeIn" min="0" max="5" step="0.5" value="1.5"></div>
+      <p class="fit" id="fitText"></p>
+      <button class="btn acc" id="fitBtn">Set the length</button>
+      <h3>Chart</h3>
+      <div class="field"><span>Repeat length (rows)</span><input type="number" id="repeatIn" min="0" max="400" value="0"></div>
+      <div class="field"><span>Beads look</span><select id="lookSel"><option value="bead">Like beads</option><option value="flat">Flat chart</option></select></div>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" id="symChk"> Letters</label>
+        <label class="chip"><input type="checkbox" id="gridChk" checked> Grid lines</label>
+        <label class="chip"><input type="checkbox" id="centerChk"> Centre line</label>
+      </div>
+    </section>
+  </aside>
+
+  <section id="stage" aria-label="Bead chart">
+    <div class="toolbar" id="toolbar"></div>
+    <div class="cwrap"><canvas id="chart" aria-label="Bead chart, draw with the selected tool"></canvas></div>
+    <div class="status"><span id="status">Ready</span><span id="zoomTxt"></span></div>
+  </section>
+
+  <aside id="right">
+    <section class="card" id="v3dCard">
+      <div class="cardh">
+        <h2>3D preview</h2>
+        <div class="seg" id="shapeSeg" role="radiogroup" aria-label="Shape">
+          <button data-shape="flat">Flat</button><button data-shape="cuff">Cuff</button><button data-shape="bangle">Bangle</button><button data-shape="wrap">Wrap</button>
+        </div>
+      </div>
+      <div class="v3d"><canvas id="c3d"></canvas><div id="v3dMsg" class="v3dmsg">Loading 3D…</div></div>
+      <div class="v3dctl">
+        <label class="pr"><span>Wrist</span><input type="range" id="wrist3d" min="120" max="220" step="5" value="160"><output for="wrist3d"></output></label>
+        <div class="field"><span>Ends</span><select id="ends3d"><option value="ties">Tie cords</option><option value="clasp">Clasp</option><option value="none">None</option></select></div>
+        <div class="chips">
+          <label class="chip"><input type="checkbox" id="spin3d"> Spin</label>
+          <label class="chip"><input type="checkbox" id="form3d"> Wrist form</label>
+          <label class="chip"><input type="checkbox" id="paint3d"> Paint on the model</label>
+        </div>
+        <div class="btnrow"><button class="btn sm" id="reset3d">Reset view</button><button class="btn sm" id="snap3d">Save picture</button></div>
+      </div>
+    </section>
+
+    <section class="card" id="infoCard">
+      <h2>Materials</h2>
+      <div id="sizeInfo" class="sizeinfo"></div>
+      <div id="counts" class="counts"></div>
+      <div class="btnrow"><button class="btn sm" id="copyList">Copy shopping list</button></div>
+    </section>
+
+    <section class="card" id="alongCard">
+      <div class="cardh"><h2>Bead along</h2><label class="chip"><input type="checkbox" id="trackOn"> Show on chart</label></div>
+      <div id="alongNow" class="alongnow"></div>
+      <button class="btn acc mk-open" id="alongMake">Make it bead by bead</button>
+      <div class="btnrow">
+        <button class="btn sm" id="prevRow">Previous row</button>
+        <button class="btn acc sm" id="nextRow">Done, next row</button>
+        <button class="btn sm" id="resetRows">Start over</button>
+        <button class="btn sm" id="copyWords">Copy word chart</button>
+      </div>
+      <div id="alongList" class="alonglist" tabindex="0" aria-label="Word chart"></div>
+    </section>
+  </aside>
+</main>
+
+<div id="pop" class="pop" hidden></div>
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
