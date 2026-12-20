@@ -1,0 +1,12 @@
+# Showcase renderer
+
+Renders the pictures, GIFs and MP4 turntables in `../../showcase/` by driving the app in headless Microsoft Edge
+(needs Node 22+ and Python; Windows paths to Edge are set in `cdp.mjs`). No ffmpeg: frames are drawn in the page,
+H.264 is encoded with WebCodecs, and `mp4.mjs` and `gif.mjs` write the containers.
+
+```
+node tools/showcase/cap.mjs . showcase stills     # PNG pictures (cuff + flat)
+node tools/showcase/cap.mjs . showcase gif        # 30-frame GIF turntables
+node tools/showcase/cap.mjs . showcase video      # 8 s MP4 turntables
+node tools/showcase/cap.mjs . showcase stills coral,quilt   # only some designs
+```
