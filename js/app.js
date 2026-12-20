@@ -4,7 +4,7 @@ import { LAYERS, VSTYLES, makeLayer, layerInfo, renderLayers, remapLayerColors, 
 import { Chart, SYMBOLS } from './chart.js';
 import { Maker } from './maker.js';
 import { HELP as LANG_HELP } from './lang.js';
-import { engineDoc, engineNote, fitTile, starterTile, ENGINES } from './gen.js';
+import { engineDoc, engineNote, fitTile, starterTile, ENGINES, variations } from './gen.js';
 import { hexToLch, lchToHex, lchToLab, oklabToRgb, maxChroma, colourName, HARMONIES, harmony, adjacency, assignColours, weakestPair, fixContrast, hexToLab, mostDifferent } from './color.js';
 
 {
@@ -386,13 +386,59 @@ $('recipes').addEventListener('click', (e) => {
 
 // ---------- layers ----------
 // ---------- pattern generators ----------
-$('genStyle').innerHTML = Object.entries(STYLES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+{
+  // styles in two groups: the ancient & tribal set, then the loom-band set
+  const keys = Object.keys(STYLES).filter((k) => k !== 'any'), cut = keys.indexOf('confetti');
+  const opts = (ks) => ks.map((k) => `<option value="${k}">${esc(STYLES[k])}</option>`).join('');
+  $('genStyle').innerHTML = `<optgroup label="Ancient & tribal">${opts(keys.slice(0, cut))}</optgroup><optgroup label="Loom bands">${opts(keys.slice(cut))}</optgroup><option value="any">Mix of everything</option>`;
+}
 $('genForm').innerHTML = '<option value="any">Any kind</option>' + Object.entries(GEO_FORMS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
-$('genLang').onclick = () => { const d = langDoc($('genStyle').value); d.bead = A.doc.bead; setDoc(d, 'Pattern language'); toast(d.name + ': its script is in the Layers tab.'); };
+const keepPal = () => ($('genKeep').checked ? A.doc.palette : null);
+$('genLang').onclick = () => { const d = langDoc($('genStyle').value, undefined, keepPal()); d.bead = A.doc.bead; setDoc(d, 'Pattern language'); toast(d.name + ': its script is in the Layers tab.'); };
 $('genEng').innerHTML = '<option value="any">Any engine</option>' + Object.entries(ENGINES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
 $('genRun').onclick = runEngineDoc;
-function runEngineDoc() { const d = engineDoc($('genEng').value); d.bead = A.doc.bead; setDoc(d, 'Pattern engine'); toast(d.name + ': its settings are in the Layers tab.'); }
-$('genGeo').onclick = () => { const d = geoDoc($('genForm').value); d.bead = A.doc.bead; setDoc(d, 'Random geometry'); toast(d.name + ': change it in the Layers tab.'); };
+function runEngineDoc() { const d = engineDoc($('genEng').value, undefined, keepPal()); d.bead = A.doc.bead; setDoc(d, 'Pattern engine'); toast(d.name + ': its settings are in the Layers tab.'); }
+$('genGeo').onclick = () => { const d = geoDoc($('genForm').value, undefined, keepPal()); d.bead = A.doc.bead; setDoc(d, 'Random geometry'); toast(d.name + ': change it in the Layers tab.'); };
+
+// ---------- variations grid: a dozen designs from one generator ----------
+let genSet = null, ggJob = 0;
+const selName = (id) => $(id).selectedOptions[0]?.textContent || '';
+function showVariations(kind, key, label) {
+  genSet = { kind, key, label, docs: variations(kind, key, 12, keepPal()) };
+  renderGenGrid();
+}
+$('genLangMany').onclick = () => showVariations('lang', $('genStyle').value, selName('genStyle'));
+$('genGeoMany').onclick = () => showVariations('geo', $('genForm').value, selName('genForm'));
+$('genEngMany').onclick = () => showVariations('engine', $('genEng').value, selName('genEng'));
+function renderGenGrid() {
+  const host = $('genGrid'), job = ++ggJob;
+  host.hidden = false;
+  host.innerHTML = `<div class="gghead"><b>${esc(genSet.label)}: pick one</b><button class="btn sm" data-gg="more">12 more</button><button class="btn sm" data-gg="sheet" title="All twelve side by side on one picture">Save as sheet</button><button class="btn sm" data-gg="close" aria-label="Close the ideas">×</button></div>`
+    + '<div class="recipes">' + genSet.docs.map((d, k) => `<button class="recipe" data-gk="${k}"><canvas></canvas><b>${esc(d.name)}</b><small>${d.w} × ${d.h} · ${esc(d.stitch)}</small></button>`).join('') + '</div>';
+  // engines can take a moment each: draw the thumbnails one per frame
+  const btns = [...host.querySelectorAll('[data-gk]')];
+  const step = (k) => {
+    if (job !== ggJob || k >= btns.length) return;
+    const d = genSet.docs[k];
+    drawStrip(btns[k].querySelector('canvas'), d, renderLayers(d, geom(d)), d.palette, 150, 34);
+    requestAnimationFrame(() => step(k + 1));
+  };
+  step(0);
+}
+$('genGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || !genSet) return;
+  if (b.dataset.gk) {
+    const d = deserialize(serialize(genSet.docs[+b.dataset.gk]));
+    d.bead = A.doc.bead;
+    setDoc(d, 'Pick an idea');
+    $('genGrid').querySelectorAll('[data-gk]').forEach((x) => x.classList.toggle('on', x === b));
+    toast(d.name + ' loaded. Change it in the Layers tab.');
+  }
+  if (b.dataset.gg === 'more') showVariations(genSet.kind, genSet.key, genSet.label);
+  if (b.dataset.gg === 'sheet') saveSheet(genSet.docs, genSet.label);
+  if (b.dataset.gg === 'close') { $('genGrid').hidden = true; genSet = null; ggJob++; }
+});
 
 $('addType').innerHTML = Object.entries(LAYERS).filter(([k]) => k !== 'raster').map(([k, t]) => `<option value="${k}">${t.n}</option>`).join('');
 $('addType').value = 'motifs';
@@ -1411,6 +1457,7 @@ function openExport(anchor) {
     ['check', 'Bead-by-bead checklist (text)', 'Every row with tick boxes and colour runs, to print and cross off'],
     ['json', 'Pattern file (JSON)', 'Open it again later from the Library'],
     ['shot', '3D picture (PNG)', 'The bracelet as shown in the 3D preview'],
+    ['collection', 'Collection sheet (PNG)', 'This design and 11 more like it, in your colours, side by side'],
     ['code', 'Copy share code', 'A short code anyone can paste into the Library'],
   ];
   openPop(anchor, `<div class="menu">${items.map(([k, n, s]) => `<button data-x="${k}">${n}<small>${s}</small></button>`).join('')}</div>`, (b) => { runExport(b.dataset.x); });
@@ -1421,7 +1468,58 @@ async function runExport(k) {
   if (k === 'check') saveFile(fileBase() + '-checklist.txt', checklist(), 'text');
   if (k === 'json') saveFile(fileBase() + '.json', serialize(A.doc), 'text');
   if (k === 'shot') $('snap3d').click();
+  if (k === 'collection') {
+    // eleven more from the same generator as this design, all in this design's colours
+    const l = A.doc.layers.find((x) => x.on && (x.type === 'lang' || x.type === 'engine' || x.type === 'sym'));
+    const [kind, key, label] = !l ? ['lang', 'any', 'Pattern ideas'] : l.type === 'engine' ? ['engine', l.engine, ENGINES[l.engine]] : l.type === 'sym' ? ['geo', l.form, GEO_FORMS[l.form]] : ['lang', l.style || 'any', STYLES[l.style] || 'Pattern ideas'];
+    saveSheet([A.doc, ...variations(kind, key, 11, A.doc.palette)], label || 'Pattern ideas');
+  }
   if (k === 'code') copyText(await toCode(A.doc), 'Share code');
+}
+// A picture of many designs side by side, like a page of pattern ideas.
+function collectionSheet(docs, title) {
+  const items = docs.map((d) => { const G = geom(d); return { d, G, cells: renderLayers(d, G) }; });
+  const maxL = Math.max(...items.map((x) => x.G.length)), maxW = Math.max(...items.map((x) => x.G.width));
+  const z = clamp(1100 / maxL, 2, 9), colW = maxW * z, gap = Math.max(16, colW * 0.42), M = 56, top = M + 64;
+  const rowW = items.length * colW + (items.length - 1) * gap, Wd = Math.max(760, Math.round(M * 2 + rowW)), Hd = Math.round(top + maxL * z + 170);
+  const cv = document.createElement('canvas');
+  cv.width = Wd; cv.height = Hd;
+  const g = cv.getContext('2d');
+  // linen ground
+  g.fillStyle = '#e9e2d5'; g.fillRect(0, 0, Wd, Hd);
+  for (let y = 0; y < Hd; y += 3) { g.fillStyle = y % 6 ? 'rgba(120,100,70,.05)' : 'rgba(255,255,255,.18)'; g.fillRect(0, y, Wd, 1); }
+  for (let x = 0; x < Wd; x += 3) { g.fillStyle = 'rgba(120,100,70,.035)'; g.fillRect(x, 0, 1, Hd); }
+  g.fillStyle = '#3b3631'; g.textAlign = 'center'; g.textBaseline = 'top';
+  g.font = 'italic 600 34px Georgia, serif';
+  g.fillText(title, Wd / 2, M - 8);
+  const x0 = (Wd - rowW) / 2;
+  items.forEach(({ d, G, cells }, i) => {
+    const ox = x0 + i * (colW + gap) + (colW - G.width * z) / 2, oy = top + (maxL - G.length) * z / 2;
+    g.save(); g.shadowColor = 'rgba(40,30,20,.35)'; g.shadowBlur = 10; g.shadowOffsetX = 2; g.shadowOffsetY = 4;
+    g.fillStyle = '#222'; g.fillRect(ox, oy, G.width * z, G.length * z); g.restore();
+    const pad = z > 4 ? 0.6 : 0.3;
+    for (let r = 0; r < G.H; r++) for (let c = 0; c < G.W; c++) {
+      const col = d.palette[cells[r * G.W + c]]?.c || '#888', x = ox + G.x0(c, r) * z, y = oy + G.y0(c, r) * z, w = G.cw * z, h = G.ch * z;
+      g.fillStyle = col; g.fillRect(x + pad, y + pad, w - 2 * pad, h - 2 * pad);
+      if (z > 3) { g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x + pad, y + pad, w * 0.28, h - 2 * pad); }
+    }
+  });
+  // details under the bands
+  const same = (f) => items.every((x) => f(x) === f(items[0])), range = (f) => { const v = items.map(f); const a = Math.min(...v), b = Math.max(...v); return a === b ? String(a) : `${a}–${b}`; };
+  const cols = new Set(); items.forEach(({ d, cells }) => cells.forEach((k) => cols.add(d.palette[k]?.c)));
+  const G0 = items[0].G, lines = [
+    `TYPE: ${same((x) => x.d.stitch) ? items[0].d.stitch.toUpperCase() : 'MIXED'}  ·  WIDTH: ${range((x) => x.d.w)}  ·  HEIGHT: ${range((x) => x.d.h)}`,
+    same((x) => x.G.width + 'x' + x.G.length) ? `FINISHED SIZE: ${fmt(G0.width / 10)} × ${fmt(G0.length / 10)} CM  ·  BEADS EACH: ${G0.n.toLocaleString()}` : '',
+    same((x) => x.d.palette.map((p) => p.c).join()) ? `JUST ${cols.size} COLOURS FOR ALL ${items.length} DESIGNS` : `${items.length} DESIGNS · ${cols.size} COLOURS`,
+  ].filter(Boolean);
+  g.font = '700 17px Figtree, system-ui, sans-serif'; g.fillStyle = '#3b3631';
+  lines.forEach((t, k) => g.fillText(t, Wd / 2, top + maxL * z + 34 + k * 30));
+  return cv;
+}
+A.collectionSheet = collectionSheet; // used by tools/showcase/sheets.mjs
+function saveSheet(docs, title) {
+  const cv = collectionSheet(docs, title);
+  cv.toBlob((blob) => saveFile(fileBase() + '-collection.png', blob, 'image'), 'image/png');
 }
 function chartSheet() {
   const d = A.doc, G = A.G, cells = A.cells, pal = d.palette, v = A.opts.orient === 'v';

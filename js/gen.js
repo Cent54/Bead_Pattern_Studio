@@ -1348,6 +1348,15 @@ export const RECIPES = [
     L('tilegrid', { tw: 9, th: 9, gw: 9, gh: 9, mode: 'straight', place: 'tile', g: starterTile(9, 9, 1, 3) }),
   ] }) },
 ];
+// One ready-made design per loom-band style, written by its generator with a fixed seed.
+const BAND_RECIPES = [
+  ['bconfetti', 'Confetti night', 'confetti'], ['bchain', 'Diamond chain', 'chain'], ['bblossom', 'Little blossoms', 'blossom'], ['bmedallion', 'Aztec medallion', 'medallion'],
+  ['bnordic', 'Snowflakes', 'nordic'], ['bplait', 'Herringbone plait', 'plait'], ['btartan', 'Tartan band', 'tartan', 7919], ['bscrolls', 'Scrolls', 'scrolls'],
+  ['brainbow', 'Rainbow arrows', 'rainbow'], ['brickrack', 'Rickrack', 'rickrack'], ['brings', 'Ring chain', 'rings'], ['brosettes', 'Rosettes', 'rosettes'],
+  ['bdaisies', 'Daisy chain', 'daisies'], ['bsquares', 'Squares & keys', 'squares'], ['bfeathers', 'Feather band', 'feathers'], ['bojo', "God's eyes", 'ojo'],
+  ['bhoney', 'Hexagon chain', 'honeycomb'], ['bstairs', 'Staircase', 'staircase'], ['bfolk', 'Folk roses', 'folk'], ['btiny', 'Tiny loom band', 'tiny'],
+];
+BAND_RECIPES.forEach(([id, n, st, extra = 0], i) => RECIPES.push({ id, n, doc: () => langDoc(st, 1000 + i * 13 + extra) }));
 const TAGS = {
   Motifs: ['starry', 'hearts', 'meadow', 'moons', 'goldheart', 'evileye', 'paws', 'mushrooms', 'cherries', 'clovers', 'sparkle', 'snow', 'spooky', 'music', 'candy', 'bars'],
   Geometric: ['zigzag', 'totem', 'lattice', 'chevron', 'chain', 'greek', 'aztec', 'waves', 'scales', 'honey', 'squares', 'checker', 'friendship'],
@@ -1357,28 +1366,44 @@ const TAGS = {
   'Ancient & tribal': ['sampler', 'temple', 'keycross', 'arrowtri', 'fireleaf', 'baltic', 'kilim', 'andes', 'ndebele', 'piano'],
   Engines: ['wfcmaze', 'wfckilim', 'coral', 'leopardrd', 'truchet', 'celtic', 'marbled', 'swirls', 'quilt', 'paintedtile'],
   'Random geometry': ['symtiles', 'charms', 'maze', 'shards', 'automaton', 'softglide'],
+  'Loom bands': BAND_RECIPES.map((r) => r[0]),
 };
 for (const [t, ids] of Object.entries(TAGS)) for (const id of ids) { const r = RECIPES.find((x) => x.id === id); if (r) r.tag = t; }
 export const RECIPE_TAGS = Object.keys(TAGS);
 
 export function recipeDoc(id) {
   const rc = RECIPES.find((r) => r.id === id) || RECIPES[0];
+  if (rc.doc) { const d = rc.doc(); d.name = rc.n; return d; }
   const o = rc.make();
   const d = newDoc({ name: rc.n, w: o.w, h: o.h, stitch: o.stitch, bead: o.bead || 'cyl11', palette: paletteFrom(o.cw, 8), layers: o.layers });
   return d;
 }
 
 // ---------- generators ----------
-const STYLE_CW = { greek: [9, 1, 10], sampler: [0, 13], baltic: [10, 6], kilim: [8, 13, 4], andes: [4, 1], keys: [13], arrows: [13, 1], ndebele: [14], fire: [12] };
-export function langDoc(style = 'any', seed = Math.floor(Math.random() * 1e9)) {
+// Colourways that suit each style (indices into COLORWAYS), and the band widths it is written for.
+const STYLE_CW = {
+  greek: [9, 1, 10], sampler: [0, 13], baltic: [10, 6], kilim: [8, 13, 4], andes: [4, 1], keys: [13], arrows: [13, 1], ndebele: [14], fire: [12],
+  confetti: [4, 5, 18, 12], chain: [1, 10, 19, 7], blossom: [17, 18, 2, 20], medallion: [13, 16, 12, 1], nordic: [10, 6, 0], plait: [10, 9, 13, 17],
+  tartan: [9, 10, 12, 15], scrolls: [10, 19, 6, 17], rainbow: [4, 16, 8, 11], rickrack: [15, 20, 19, 7], rings: [19, 20, 1, 3], rosettes: [18, 15, 16],
+  daisies: [18, 5, 11, 2], squares: [19, 1, 0], feathers: [16, 13, 12], ojo: [16, 4, 14], honeycomb: [10, 3, 1], staircase: [10, 3, 1, 14], folk: [15], tiny: [11, 2, 7, 3, 20],
+};
+const STYLE_W = { arrows: [7, 9, 11], confetti: [7, 9, 9, 11], chain: [7, 9, 9, 11], rickrack: [9, 9, 11], plait: [9, 11, 12], tartan: [12, 14, 16], staircase: [9, 10, 12], ojo: [9, 11, 13], rainbow: [9, 11, 13], tiny: [5, 5, 7] };
+// pal: keep these colours instead of the style's colourway.
+export function langDoc(style = 'any', seed = Math.floor(Math.random() * 1e9), pal = null) {
   const R = rng(seed), pick = (a) => a[Math.floor(R() * a.length)];
   const st = style === 'any' ? pick(Object.keys(STYLE_CW)) : style;
-  const w = pick(st === 'arrows' ? [7, 9, 11] : [11, 13, 13, 15]);
+  const w = pick(STYLE_W[st] || [11, 13, 13, 15]);
   const cw = pick(STYLE_CW[st] || [Math.floor(R() * COLORWAYS.length)]);
-  const script = writeScript(st, seed % 100000, w, 8);
-  return newDoc({ name: STYLES[st] + ' #' + (seed % 1000), w, h: 120, stitch: 'loom', palette: paletteFrom(cw, 8), layers: [makeLayer('lang', { style: st, script, seed: 1 + (seed % 997) })] });
+  const palette = pal ? pal.map((p) => ({ ...p })) : paletteFrom(cw, 8);
+  const script = writeScript(st, seed % 100000, w, palette.length);
+  return newDoc({ name: STYLES[st] + ' #' + (seed % 1000), w, h: st === 'tiny' ? 100 : 120, stitch: 'loom', palette, layers: [makeLayer('lang', { style: st, script, seed: 1 + (seed % 997) })] });
 }
-export function geoDoc(form = 'any', seed = Math.floor(Math.random() * 1e9)) {
+// Many designs from one generator, for the variations grid and the collection sheet.
+export function variations(kind, key, n = 12, pal = null, seed0 = Math.floor(Math.random() * 1e9)) {
+  const make = kind === 'geo' ? geoDoc : kind === 'engine' ? engineDoc : langDoc;
+  return Array.from({ length: n }, (_, k) => make(key, (seed0 + k * 7919) % 1e9, pal));
+}
+export function geoDoc(form = 'any', seed = Math.floor(Math.random() * 1e9), pal = null) {
   const R = rng(seed), pick = (a) => a[Math.floor(R() * a.length)], chance = (p) => R() < p;
   const f = form === 'any' ? pick(Object.keys(GEO_FORMS)) : form;
   const w = pick([9, 11, 11, 12, 13, 15]), cw = Math.floor(R() * COLORWAYS.length);
@@ -1391,10 +1416,10 @@ export function geoDoc(form = 'any', seed = Math.floor(Math.random() * 1e9)) {
   });
   const layers = [L('fill', { colors: [0] }), l];
   if (chance(0.3)) layers.push(L('border', { colors: [pick([2, 3])], style: pick(['solid', 'dotted']) }));
-  return newDoc({ name: GEO_FORMS[f] + ' #' + (seed % 1000), w, h: 120, stitch: R() < 0.75 ? 'loom' : 'peyote', palette: paletteFrom(cw, 8), layers });
+  return newDoc({ name: GEO_FORMS[f] + ' #' + (seed % 1000), w, h: 120, stitch: R() < 0.75 ? 'loom' : 'peyote', palette: pal ? pal.map((p) => ({ ...p })) : paletteFrom(cw, 8), layers });
 }
 
-export function engineDoc(engine = 'any', seed = Math.floor(Math.random() * 1e9)) {
+export function engineDoc(engine = 'any', seed = Math.floor(Math.random() * 1e9), pal = null) {
   const R = rng(seed), pick = (a) => a[Math.floor(R() * a.length)], chance = (p) => R() < p;
   const e = engine === 'any' ? pick(Object.keys(ENGINES)) : engine;
   const w = pick([11, 13, 13, 15]), cw = Math.floor(R() * COLORWAYS.length), sd = 1 + Math.floor(R() * 99999);
@@ -1404,7 +1429,7 @@ export function engineDoc(engine = 'any', seed = Math.floor(Math.random() * 1e9)
   if (e === 'knot') Object.assign(p, { knot: pick(['arcs', 'arcs', 'diag', 'knot', 'cross']), tsize: pick([4, 5, 6]), colors: [0, 2, 3, 4].slice(0, pick([2, 3, 4])), colors2: [1], cregion: pick(['contrast', 'contrast', 'gentle']), sym: pick(['none', 'across']) });
   if (e === 'marble') Object.assign(p, { marble: pick(Object.keys(MARBLES)), drops: 18 + Math.floor(R() * 40), dsize: pick([2.5, 3, 3.5, 4.5]), comb: pick([3, 4, 5, 7]), colors: [0, 1, 2, 3, 4].slice(0, pick([3, 4, 5])), cregion: pick(['contrast', 'contrast', 'cycle']), sym: chance(0.25) ? 'across' : 'none' });
   if (e === 'patch') Object.assign(p, { minb: pick([2, 3, 3, 4]), fills: chance(0.6) ? 'mixed' : pick(Object.keys(FILLS)), colors: [1, 2, 3, 4, 5].slice(0, pick([3, 4, 5])), colors2: [0], seams: chance(0.3), cregion: pick(['contrast', 'contrast', 'gentle']), sym: chance(0.3) ? 'across' : 'none' });
-  return newDoc({ name: ENGINES[e] + ' #' + (seed % 1000), w, h: 120, stitch: R() < 0.75 ? 'loom' : 'peyote', palette: paletteFrom(cw, 8), layers: [makeLayer('engine', p)] });
+  return newDoc({ name: ENGINES[e] + ' #' + (seed % 1000), w, h: 120, stitch: R() < 0.75 ? 'loom' : 'peyote', palette: pal ? pal.map((p) => ({ ...p })) : paletteFrom(cw, 8), layers: [makeLayer('engine', p)] });
 }
 
 // ---------- surprise designs ----------

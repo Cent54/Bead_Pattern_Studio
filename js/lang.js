@@ -50,16 +50,35 @@ function spiral(b, sx, sy, dir, box, cw = true) {
   }
 }
 const has = (w, k) => w.includes(k);
+const pm = (a, n) => ((a % n) + n) % n;
+// Draw a pixel line between two points.
+function lineTo(b, x0, y0, x1, y1, v = 1) {
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2));
+  for (let k = 0; k <= n; k++) set(b, Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n), v);
+}
+// Petal width along an arm: round (sine) or pointed (triangle). p is the distance out from the centre.
+const petalW = (p, len, maxw, pointed) => (p <= 0 || p >= len ? -1 : maxw * (pointed ? 1 - Math.abs((2 * p) / len - 1) : Math.sin((Math.PI * p) / len)));
+// Points of a round spiral that winds out from (cx, cy) and ends at angle a1 (0 = right, PI/2 = down),
+// turning anticlockwise on screen, so at the bottom it leaves heading right.
+function curl(b, cx, cy, R, turns, a1, v = 1) {
+  const a0 = a1 + 2 * Math.PI * turns, steps = Math.ceil(turns * R * 14 + 20);
+  for (let k = 0; k <= steps; k++) {
+    const t = k / steps, a = a0 + (a1 - a0) * t, r = R * t;
+    set(b, Math.round(cx + r * Math.cos(a)), Math.round(cy + r * Math.sin(a)), v);
+  }
+  return [Math.round(cx + R * Math.cos(a1)), Math.round(cy + R * Math.sin(a1))];
+}
 
 // ---------- units ----------
 // Each unit: (h, words, nums, named) => bitmap. h is the room across the band.
 export const UNITS = {
-  diamond: { n: 'Diamond', args: 'solid | open | nest | dot | cross | steps | hooks, corners', g(h, w0) {
+  diamond: { n: 'Diamond', args: 'solid | open | nest | dot | cross | steps | hooks | rings (n=colours), corners', g(h, w0, nums, named = {}) {
     const w = w0.filter((k) => k !== 'corners').length ? w0 : ['nest', ...w0], s = odd(h), r = (s - 1) / 2, b = bm(s, s);
     each(b, (x, y) => {
       const dx = Math.abs(x - r), dy = Math.abs(y - r), m = dx + dy;
       if (m > r) return has(w, 'corners') && m >= r + 2 ? 3 : 0;
       if (has(w, 'solid')) return 1;
+      if (has(w, 'rings')) return 1 + ((r - m) % Math.max(1, Math.min(6, named.n || 3)));
       if (has(w, 'nest')) return (r - m) % 2 ? 0 : ((r - m) / 2) % 2 ? 2 : 1;
       if (has(w, 'steps')) return m >= r - 1 ? 1 : r >= 5 && m <= r - 4 ? 2 : 0;
       if (m === r) return 1;
@@ -220,9 +239,109 @@ export const UNITS = {
   dashes: { n: 'Dashed line', args: '', g(h) { const b = bm(1, h); return each(b, (x, y) => (y % 2 ? 0 : 1)); } },
   dot: { n: 'Dot', args: 'size', g(h, w, nums) { const k = Math.max(1, nums[0] || 1); return each(bm(k, k), () => 1); } },
   checks: { n: 'Checks', args: 'length, size', g(h, w, nums) { const L = Math.max(1, nums[0] || 4), q = Math.max(1, nums[1] || 1); return each(bm(L, h), (x, y) => ((Math.floor(x / q) + Math.floor(y / q)) % 2 ? 2 : 1)); } },
+  flower: { n: 'Four-petal flower', args: 'diag, pointed, open', g(h, w) {
+    const s = odd(h), r = (s - 1) / 2, b = bm(s, s), dg = has(w, 'diag'), len = (r + 0.5) * (dg ? Math.SQRT2 : 1), maxw = Math.max(0.5, r * 0.42), cr = Math.floor(r / 4);
+    each(b, (x, y) => {
+      const dx = x - r, dy = y - r;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) <= cr) return 2;
+      let p, q;
+      if (dg) { const u = Math.abs(dx + dy) / Math.SQRT2, v = Math.abs(dx - dy) / Math.SQRT2; p = Math.max(u, v); q = Math.min(u, v); }
+      else { p = Math.max(Math.abs(dx), Math.abs(dy)); q = Math.min(Math.abs(dx), Math.abs(dy)); }
+      return q <= petalW(p, len, maxw, has(w, 'pointed')) + 0.01 ? 1 : 0;
+    });
+    if (!has(w, 'open') || r < 3) return b;
+    const o = edgeOf(b);
+    return each(o, (x, y) => (get(b, x, y) === 2 ? 2 : 0));
+  } },
+  snow: { n: 'Snowflake', args: 'plain', g(h, w) {
+    const s = odd(h), r = (s - 1) / 2, b = bm(s, s), m = Math.max(1, Math.ceil(r / 2)), k = Math.max(1, Math.floor(r / 3)), dg = Math.max(1, Math.round(r * 0.6));
+    return each(b, (x, y) => {
+      const dx = Math.abs(x - r), dy = Math.abs(y - r), a = Math.max(dx, dy), q = Math.min(dx, dy);
+      if (a === 0) return 2;
+      if (q === 0) return a === r && r >= 3 ? 2 : 1;
+      if (dx === dy) return a <= dg ? (a === dg && r >= 4 ? 2 : 1) : 0;
+      return !has(w, 'plain') && r >= 3 && a - q === m && q <= k ? 1 : 0;
+    });
+  } },
+  ring: { n: 'Ring', args: 'dot | solid', g(h, w) {
+    const s = odd(h), r = (s - 1) / 2, b = bm(s, s), cut = Math.round(r * 1.5);
+    each(b, (x, y) => (Math.abs(x - r) + Math.abs(y - r) <= cut ? 1 : 0));
+    if (has(w, 'solid')) return each(b, (x, y) => (Math.abs(x - r) + Math.abs(y - r) <= cut - 2 && Math.max(Math.abs(x - r), Math.abs(y - r)) <= r - 1 ? 2 : 0));
+    const o = edgeOf(b);
+    if (has(w, 'dot') && r >= 2) { set(o, r, r, 2); if (r >= 4) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) set(o, r + ax, r + ay, 2); }
+    return o;
+  } },
+  hex: { n: 'Hexagon', args: 'open | nest | solid, length', g(h, w, nums) {
+    const s = odd(h), r = (s - 1) / 2, m = nums[0] ? Math.max(0, Math.floor((nums[0] - s) / 2)) : Math.ceil(r / 2), L = 2 * (r + m) + 1, c = r + m, b = bm(L, s);
+    each(b, (x, y) => (Math.abs(x - c) + Math.abs(y - r) <= r + m ? 1 : 0));
+    if (has(w, 'solid')) return each(b, (x, y) => (Math.abs(x - c) + Math.abs(y - r) <= r + m - 2 && Math.abs(y - r) <= r - 2 ? 2 : 0));
+    const o = edgeOf(b);
+    if (has(w, 'open') || r < 3) return o;
+    const inner = UNITS.hex.g(s - 4, ['open'], [L - 4]);
+    for (let y = 0; y < inner.h; y++) for (let x = 0; x < inner.w; x++) if (inner.d[y * inner.w + x]) set(o, x + 2, y + 2, 2);
+    return o;
+  } },
+  braid: { n: 'Plait', args: 'length, thickness, line', g(h, w, nums) {
+    const P = Math.max(3, nums[0] || 4), t = Math.max(1, Math.min(P - 1, nums[1] || 2)), b = bm(P, h), c = (h - 1) / 2;
+    return each(b, (x, y) => {
+      if (h % 2 && y === c) return has(w, 'line') ? 3 : 0;
+      const up = y < c, k = up ? pm(x + y, P) : pm(x - y, P);
+      return k < t ? (up ? 1 : 2) : 0;
+    });
+  } },
+  plaid: { n: 'Tartan', args: 'size', g(h, w, nums) {
+    const q = Math.max(1, nums[0] || 2), P = 6 * q, c = (h - 1) / 2, b = bm(P, h);
+    const seq = (i) => { i = pm(i, P); return i < 2 * q ? 1 : i === 3 * q ? 2 : i === 5 * q ? 3 : 0; };
+    return each(b, (x, y) => ((x + y) % 2 ? seq(Math.round(Math.abs(y - c)) + q) : seq(x)));
+  } },
+  scroll: { n: 'S-scroll', args: 'length', g(h, w, nums) {
+    const q = Math.max(3, Math.round(h * 0.66)), R = (q - 1) / 2, L = Math.max(q + 2, nums[0] || Math.round(h * 1.3)), b = bm(L, h);
+    const [ex, ey] = curl(b, R, R, R, h >= 9 ? 1.25 : 1, Math.PI / 2);
+    lineTo(b, ex, ey, (L - 1) / 2, (h - 1) / 2);
+    // the other half is the same shape turned half round
+    const d = b.d.slice();
+    for (let y = 0; y < h; y++) for (let x = 0; x < L; x++) if (d[y * L + x]) set(b, L - 1 - x, h - 1 - y, d[y * L + x]);
+    return b;
+  } },
+  rosette: { n: 'Rosette', args: 'petals', g(h, w, nums) {
+    const s = odd(h), r = (s - 1) / 2, b = bm(s, s), n = Math.max(3, nums[0] || 8);
+    return each(b, (x, y) => {
+      const dx = x - r, dy = y - r, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      if (d > r + 0.45) return 0;
+      if (d >= r - 0.55) return 1;
+      if (d <= Math.max(0.5, r * 0.28)) return 3;
+      return Math.cos(n * a) > -0.2 && d <= r - 1.2 ? 2 : 0;
+    });
+  } },
+  daisy: { n: 'Daisy', args: 'petals', g(h, w, nums) {
+    const s = odd(h), r = (s - 1) / 2, b = bm(s, s), n = Math.max(3, nums[0] || 6);
+    return each(b, (x, y) => {
+      const dx = x - r, dy = y - r, d = Math.hypot(dx, dy), a = Math.atan2(dy, dx) - Math.PI / 2;
+      if (d <= Math.max(0.6, r * 0.3)) return 2;
+      return d <= (r + 0.5) * (0.35 + 0.65 * Math.pow(Math.abs(Math.cos((n * a) / 2)), 0.7)) ? 1 : 0;
+    });
+  } },
+  box: { n: 'Square rings', args: 'length, open', g(h, w, nums) {
+    const L = Math.max(1, nums[0] || h), b = bm(L, h), mx = Math.floor((Math.min(L, h) - 1) / 2);
+    return each(b, (x, y) => { const e = Math.min(x, y, L - 1 - x, h - 1 - y); if (e === mx) return 2; if (has(w, 'open')) return e === 0 ? 1 : 0; return e % 2 ? 0 : 1; });
+  } },
+  feather: { n: 'Feather', args: 'length', g(h, w, nums) {
+    const L = Math.max(5, nums[0] || Math.round(h * 2.2)), b = bm(L, h), mid = (h - 1) / 2;
+    return each(b, (x, y) => {
+      const u = (x + 0.5) / L, v = Math.abs((y + 0.5 - h / 2) / (h / 2)), wd = Math.pow(Math.sin(Math.PI * u), 0.55);
+      if (v > wd + 0.02) return 0;
+      if (u > 0.8) return 3;
+      if (h % 2 && Math.abs(y - mid) < 0.5) return 3;
+      return pm(Math.floor((x - Math.abs(y - mid)) / 2), 2) ? 2 : 1;
+    });
+  } },
+  stair: { n: 'Staircase', args: 'up | down, size', g(h, w, nums) {
+    const q = Math.max(1, nums[0] || 2), b = bm(3 * q, h);
+    return each(b, (x, y) => { const bx = Math.floor(x / q), by = Math.floor(y / q), k = pm(has(w, 'down') ? bx - by : bx + by, 3); return k === 0 ? 1 : k === 1 ? 2 : 0; });
+  } },
   gap: { n: 'Gap', args: 'length (negative overlaps)', g(h, w, nums) { return { w: nums[0] ?? 1, h: 0, d: new Int16Array(0), gap: true }; } },
 };
-const ALIAS = { space: 'gap', eye: 'diamond', meandre: 'meander', greek: 'meander', star: 'star8', arrow: 'chev', triangles: 'tris', pyramid: 'steps' };
+const ALIAS = { space: 'gap', eye: 'diamond', meandre: 'meander', greek: 'meander', star: 'star8', arrow: 'chev', triangles: 'tris', pyramid: 'steps', snowflake: 'snow', hexagon: 'hex', plait: 'braid', tartan: 'plaid', curl: 'scroll', squares: 'box', petals: 'flower', stairs: 'stair' };
 
 export const EDGES = {
   solid: 'Solid', teeth: 'Teeth', steps: 'Steps', dashes: 'Dashes', dots: 'Dots', zigzag: 'Zigzag line', checks: 'Checks', ladder: 'Ladder', wave: 'Wave',
@@ -317,14 +436,14 @@ function parseItem(P) {
     else if (p.t === '*') { P.next(); const n = P.next(); if (!n || n.t !== 'num') throw new Error('* needs a number, like *3'); node.rep = Math.max(1, Math.min(40, n.v | 0)); }
     else if (p.t === '~') { P.next(); node.fx = !node.fx; }
     else if (p.t === '^') { P.next(); node.fy = !node.fy; }
-    else if (p.t === '@') { P.next(); const a = P.next(); if (!a || !['top', 'bot', 'bottom', 'mid', 'middle'].includes(a.v)) throw new Error('Use @top, @bot or @mid'); node.align = a.v.slice(0, 3); }
+    else if (p.t === '@') { P.next(); const a = P.next(); if (!a || !['top', 'bot', 'bottom', 'mid', 'middle', 'rand', 'random', 'any'].includes(a.v)) throw new Error('Use @top, @bot, @mid or @rand'); node.align = a.v === 'any' ? 'ran' : a.v.slice(0, 3); }
     else break;
   }
   return node;
 }
 
 export function parseScript(src) {
-  const prog = { ground: null, field: null, edges: [], margin: 0, rules: {}, repeat: null, middle: null, seed: 0, errors: [] };
+  const prog = { ground: null, field: null, edges: [], margin: 0, rules: {}, repeat: null, middle: null, mirror: null, seed: 0, errors: [] };
   String(src || '').split(/\r?\n/).forEach((raw, li) => {
     try {
       const toks = lex(raw);
@@ -350,7 +469,12 @@ export function parseScript(src) {
       else if (kw === 'margin') { const n = P.next(); prog.margin = Math.max(0, Math.min(10, n?.v | 0)); }
       else if (kw === 'seed') { const n = P.next(); prog.seed = n?.v | 0; }
       else if (kw === 'repeat' || kw === 'middle') { prog[kw] = parseAlt(P); }
-      else throw new Error(`Lines start with ground, field, edge, margin, repeat, middle, seed, or "name = ..."`);
+      else if (kw === 'mirror') {
+        const m = P.next();
+        if (!m || m.t !== 'id' || !['along', 'across', 'both'].includes(m.v.toLowerCase())) throw new Error('Use mirror along, mirror across or mirror both');
+        prog.mirror = m.v.toLowerCase();
+      }
+      else throw new Error(`Lines start with ground, field, edge, margin, repeat, middle, mirror, seed, or "name = ..."`);
       if (!P.done()) throw new Error(`Unexpected "${P.peek().v}" at the end`);
     } catch (e) { prog.errors.push({ line: li + 1, msg: e.message }); }
   });
@@ -416,7 +540,7 @@ export function runScript(src, opts) {
   const bmCache = new Map();
   const shape = (p) => {
     const nd = p.node, hh = Math.max(1, Math.min(hIn, nd.named.h || hIn));
-    const key = p.unit + '|' + nd.words.join(',') + '|' + nd.nums.join(',') + '|' + (nd.str || '') + '|' + hh + '|' + (nd.named.len || '');
+    const key = p.unit + '|' + nd.words.join(',') + '|' + nd.nums.join(',') + '|' + (nd.str || '') + '|' + hh + '|' + JSON.stringify(nd.named);
     let b = bmCache.get(key);
     if (!b) {
       if (p.unit === 'motif') b = opts.motif?.(nd.words[0] || 'heart', hh, nd.nums[0] || 1) || null;
@@ -431,15 +555,17 @@ export function runScript(src, opts) {
   };
   const draw = (p, b, r0) => {
     if (b.gap) return;
+    // tones 1-3 fall back to the colour before; tones 4 and up (ring units) cycle through the colours given
     const cols = p.cols || [1], t1 = cols[0] ?? 1, t2 = cols[1] ?? t1, t3 = cols[2] ?? t2;
-    const y0 = p.align === 'top' ? lo : p.align === 'bot' ? hi - b.h + 1 : lo + Math.floor((hIn - b.h) / 2);
+    const tone = (v) => (v === 1 ? t1 : v === 2 ? t2 : v === 3 ? t3 : cols[(v - 1) % cols.length] ?? t3);
+    const y0 = p.align === 'top' ? lo : p.align === 'bot' ? hi - b.h + 1 : p.align === 'ran' ? lo + Math.floor(R() * Math.max(1, hIn - b.h + 1)) : lo + Math.floor((hIn - b.h) / 2);
     for (let y = 0; y < b.h; y++) {
       const yy = y0 + y;
       if (yy < lo || yy > hi) continue;
       for (let x = 0; x < b.w; x++) {
         const v = b.d[y * b.w + x];
         if (v <= 0) continue;
-        putY(r0 + x, yy, v === 1 ? t1 : v === 2 ? t2 : t3);
+        putY(r0 + x, yy, tone(v));
       }
     }
   };
@@ -455,6 +581,8 @@ export function runScript(src, opts) {
       // centre one repeat in the band, then fill outwards
       let start = Math.floor((H - len) / 2);
       start -= Math.ceil(start / len) * len;
+      // overlapping shapes (negative gaps) reach past their step: start early enough to cover the first beads
+      if (first.some((q) => q.b.gap && q.b.w < 0)) { const reach = Math.max(...first.map((q) => q.b.w)); while (start > -reach) start -= len; }
       let cur = start, seq = first, guard = 0;
       while (cur < H && guard++ < 5000) {
         for (const q of seq) { draw(q.p, q.b, cur); cur += q.b.w; }
@@ -472,6 +600,13 @@ export function runScript(src, opts) {
     }
     for (const q of seq) { draw(q.p, q.b, cur); cur += q.b.w; }
   }
+  // mirror: the first half along (or the top half across) is copied onto the other half
+  if (prog.mirror) for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    let rr = r, cc = c;
+    if (prog.mirror !== 'across' && r >= Math.ceil(H / 2)) rr = H - 1 - r;
+    if (prog.mirror !== 'along' && c < Math.floor(W / 2)) cc = W - 1 - c;
+    if (rr !== r || cc !== c) cells[r * W + c] = cells[rr * W + cc];
+  }
   return { cells, errors: [...prog.errors, ...[...errs].map((msg) => ({ line: 0, msg }))] };
 }
 
@@ -486,17 +621,42 @@ export const STYLES = {
   arrows: 'Arrows & triangles',
   ndebele: 'Ndebele blocks',
   fire: 'Fire leaves',
+  // loom-band styles
+  confetti: 'Confetti sprinkles',
+  chain: 'Diamond & ring chains',
+  blossom: 'Little flowers',
+  medallion: 'Aztec medallion',
+  nordic: 'Nordic snowflakes',
+  plait: 'Plaits & braids',
+  tartan: 'Tartan',
+  scrolls: 'Scrolls & curls',
+  rainbow: 'Rainbow chevrons',
+  rickrack: 'Zigzag lines',
+  rings: 'Ring chain',
+  rosettes: 'Rosettes',
+  daisies: 'Daisies',
+  squares: 'Squares & keys',
+  feathers: 'Feathers',
+  ojo: "Rainbow diamonds (God's eye)",
+  honeycomb: 'Hexagon chain',
+  staircase: 'Staircase checks',
+  folk: 'Folk embroidery',
+  tiny: 'Narrow loom (5–7 wide)',
   any: 'Mix of everything',
 };
 export function writeScript(style, seed, W, np = 8) {
   const R = rng(seed * 131 + 7), pick = (a) => a[Math.floor(R() * a.length)], chance = (p) => R() < p;
   const L = (k) => String.fromCharCode(65 + Math.min(np - 1, k));
-  const A = L(0), B = L(1), C = L(2), D = L(3), E = L(4), F = L(5);
+  const A = L(0), B = L(1), C = L(2), D = L(3), E = L(4), F = L(5), G = L(6);
   if (style === 'any') style = pick(Object.keys(STYLES).filter((k) => k !== 'any'));
   const lines = ['# ' + STYLES[style] + ' · written by the pattern generator', `ground ${A}`];
   const wide = W >= 11, mid = W >= 9;
   const edge = (styles, cols, d) => { if (mid) lines.push(`edge ${pick(styles)}:${cols} ${d}`); };
   const g = (n) => `gap(${n})`;
+  // edges for the loom-band styles; ed counts their depth so the room left in the middle is known
+  let ed = 0;
+  const edg = (st, cols, d = 1) => { if (W - 2 * (ed + d) < 3) return; lines.push(`edge ${st}:${cols} ${d}`); ed += d; };
+  const odd = (n) => Math.max(1, n % 2 ? n : n - 1), room = () => Math.max(1, W - 2 * ed);
   switch (style) {
     case 'greek': {
       if (mid) lines.push(`edge solid:${B} 1`);
@@ -566,6 +726,144 @@ export function writeScript(style, seed, W, np = 8) {
       lines.push(`up = flame(${len}, h=${hh}):${B},${C},${D},${C}/${E}@top`);
       lines.push(`down = flame(${len}, h=${hh})~:${D},${C},${B},${C}/${E}@bot`);
       lines.push(`repeat up ${g(-ov)} down ${g(1)}`);
+      break;
+    }
+    case 'confetti': {
+      if (chance(0.35)) edg('solid', pick([B, C]));
+      const cs = [B, C, D, E, F, G].slice(0, Math.max(1, np - 1));
+      lines.push(`s = ${cs.map((c) => `dot:${c}`).join(' | ')}`);
+      const k = pick([1, 2, 2, 3]);
+      lines.push(`repeat s@rand ${g(k)}${chance(0.4) ? ` | s@rand ${g(0)} s@rand ${g(k + 1)}` : ''}`);
+      break;
+    }
+    case 'chain': {
+      if (mid && chance(0.6)) edg('solid', B);
+      const u = pick(['diamond(open)', 'diamond(dot)', 'diamond(nest)', 'x(open)', 'stepd(open)']);
+      const c = chance(0.5) ? `${C},${D}` : C;
+      lines.push(`repeat ${u}:${c}/${E} ${g(-1)}`);
+      break;
+    }
+    case 'blossom': {
+      if (mid) edg(pick(['solid', 'dots']), B);
+      if (room() >= 10 && chance(0.6)) {
+        lines.push(`f = flower(${pick(['', 'diag', 'open'])}, h=5):${C},${D}/${E}`);
+        lines.push(`repeat f@top ${g(1)} f@bot ${g(1)}`);
+      } else {
+        lines.push(`f = flower${pick(['', '(diag)', '(open)', '(diag,pointed)'])}:${C},${D}/${E}`);
+        lines.push(`repeat f ${g(1)}${chance(0.6) ? ` dot:${E} ${g(1)}` : ''}`);
+      }
+      break;
+    }
+    case 'medallion': {
+      if (mid) edg('solid', B);
+      lines.push(`middle ${pick(['stepd(nest)', 'diamond(nest)', 'diamond(rings, n=3)', 'diamond(hooks)', 'star8'])}:${C}/${D}/${E}`);
+      lines.push(`a = chev(${pick([1, 2])}):${C},${D},${E}`);
+      lines.push(`repeat a ${g(pick([0, 1]))}${chance(0.5) ? ` x(open):${B} ${g(1)}` : ''}`);
+      lines.push('mirror along');
+      break;
+    }
+    case 'nordic': {
+      if (mid) edg(pick(['dots', 'teeth', 'zigzag']), C, wide ? 2 : 1);
+      lines.push(`s = snow:${B}/${C}`);
+      lines.push(`t = ${pick(['star8(open)', 'cross', 'diamond(dot)', 'snow(plain)'])}:${C}/${B}`);
+      lines.push(`repeat s ${g(pick([1, 2]))}${chance(0.6) ? ` t ${g(pick([1, 2]))}` : ''}`);
+      break;
+    }
+    case 'plait': {
+      if (mid) edg('solid', D);
+      const P = pick([4, 4, 6]);
+      lines.push(`repeat braid(${P}, ${P / 2}${chance(0.4) ? ', line' : ''}):${B}/${C}/${D}`);
+      break;
+    }
+    case 'tartan': {
+      if (chance(0.5)) edg('solid', B);
+      lines.push(`repeat plaid(${pick([1, 2, 2, 3])}):${B}/${C}/${D}`);
+      break;
+    }
+    case 'scrolls': {
+      if (mid) edg(pick(['solid', 'dashes']), C);
+      lines.push(`repeat scroll:${B}${chance(0.5) ? `,${D}` : ''} ${g(pick([0, 1, 1, 2]))}${chance(0.4) ? ` scroll~:${C} ${g(1)}` : ''}`);
+      break;
+    }
+    case 'rainbow': {
+      const t = pick([1, 2, 2]), r = (odd(room()) - 1) / 2;
+      const cs = [B, C, D, E, F, G].slice(0, Math.max(2, Math.min(np - 1, pick([4, 5, 6]))));
+      lines.push(`repeat chev(${t}):${cs.join(',')} ${g(-r)}`);
+      if (chance(0.5)) lines.push('mirror along');
+      break;
+    }
+    case 'rickrack': {
+      if (mid) edg('solid', D);
+      const hh = room(), P = 2 * Math.max(1, hh - 1);
+      const k = pick(['cross', 'cross', 'thick', 'dots']);
+      if (k === 'cross') lines.push(`repeat zig(${P}):${B} ${g(-P)} zig(${P})^:${C}`);
+      else if (k === 'thick') lines.push(`repeat zig(${P}, 2):${B},${C}`);
+      else lines.push(`repeat zig(${P}):${B} ${g(-P)} [dot:${C} ${g(1)}]*${P / 2}`);
+      break;
+    }
+    case 'rings': {
+      if (mid) edg(pick(['solid', 'dots']), B);
+      const k = pick(['ring(dot)', 'ring(dot)', 'box(open)', 'box']);
+      lines.push(`repeat ${k}:${C}/${D} ${g(pick([0, 1]))}${chance(0.5) ? ` diamond(solid, h=3):${E} ${g(pick([0, 1]))}` : ''}`);
+      break;
+    }
+    case 'rosettes': {
+      if (mid) edg(pick(['solid', 'dots', 'zigzag']), B);
+      lines.push(`repeat rosette(${pick([6, 8, 8, 12])}):${B}/${C}/${D} ${g(pick([1, 2]))}${chance(0.5) ? ` ${pick(['dot', 'cross(plain, h=3)', 'diamond(solid, h=3)'])}:${C} ${g(pick([1, 2]))}` : ''}`);
+      break;
+    }
+    case 'daisies': {
+      if (mid && chance(0.5)) edg('solid', C);
+      const n = pick([5, 6, 8]);
+      if (room() >= 9 && chance(0.5)) {
+        const hh = odd(Math.round(room() * 0.75)), ov = Math.floor(hh / 3);
+        lines.push(`repeat daisy(${n}, h=${hh}):${B}/${D}@top ${g(-ov)} daisy(${n}, h=${hh}):${C}/${D}@bot ${g(-ov)}`);
+      } else lines.push(`repeat daisy(${n}):${B},${C}/${D} ${g(1)}`);
+      break;
+    }
+    case 'squares': {
+      if (mid) edg('solid', B);
+      lines.push(`repeat box${pick(['', '', '(open)'])}:${B}/${C} ${g(1)} ${pick(['meander', 'line', 'dashes', 'bar(2)'])}:${C} ${g(1)}`);
+      break;
+    }
+    case 'feathers': {
+      if (mid) edg('solid', C);
+      if (chance(0.5)) {
+        const hh = Math.max(3, Math.round(room() * 0.6)), len = Math.round(hh * 2.4), ov = Math.round(len * 0.45);
+        lines.push(`f = feather(${len}, h=${hh}):${B},${D}/${C}/${E}@top`);
+        lines.push(`b = feather(${len}, h=${hh})~:${D},${B}/${C}/${E}@bot`);
+        lines.push(`repeat f ${g(-ov)} b ${g(1)}`);
+      } else lines.push(`repeat feather:${B},${D}/${C}/${E} ${g(1)} diamond(solid, h=3):${F} ${g(1)}`);
+      break;
+    }
+    case 'ojo': {
+      const n = Math.max(2, Math.min(np - 1, pick([3, 4, 5]))), cs = [B, C, D, E, F].slice(0, n).join('/');
+      lines.push(`repeat diamond(rings, n=${n}):${cs} ${g(pick([-1, 0, 1]))}${chance(0.4) ? ` x(open):${B} ${g(0)}` : ''}`);
+      break;
+    }
+    case 'honeycomb': {
+      if (mid) edg('solid', B);
+      lines.push(`repeat hex(${pick(['nest', 'open', 'solid'])}):${C},${D}/${E} ${g(-1)}`);
+      break;
+    }
+    case 'staircase': {
+      if (chance(0.4)) edg('solid', B);
+      lines.push(`repeat stair(${pick(['up', 'down'])}, ${pick([1, 2, 2, 3])}):${B}/${C}`);
+      if (chance(0.4)) lines.push('mirror across');
+      break;
+    }
+    case 'folk': {
+      if (mid) edg(pick(['dots', 'solid']), D);
+      lines.push(`r = flower(diag, pointed):${B}/${C}`);
+      lines.push(`c = ${pick([`cross:${C}`, `diamond(dot):${C}/${B}`, `x(open):${C}`, `hourglass(open):${C}`])}`);
+      lines.push(`repeat r ${g(1)} c ${g(1)}`);
+      break;
+    }
+    case 'tiny': {
+      if (W >= 5) edg('solid', B);
+      lines.push(`a = ${pick(['diamond(dot)', 'x', 'ring(dot)', 'flower(diag)', 'box', 'hourglass'])}:${C}/${D}`);
+      lines.push(`b = ${pick(['bar(2)', 'dot', 'checks(2)', 'line', 'dashes'])}:${C}`);
+      lines.push(`repeat a ${g(1)} b ${g(1)}`);
       break;
     }
   }
@@ -702,6 +1000,7 @@ export function geoCells(l, W, H, ncol) {
 export const HELP = `ground A · field B · margin 1
 edge <style>:B/C <depth>   styles: ${Object.keys(EDGES).join(', ')}
 name = shapes | other shapes        (a rule; | picks one at random)
-repeat <shapes>   ·   middle <shapes>   ·   seed 7
+repeat <shapes>   ·   middle <shapes>   ·   mirror along|across|both   ·   seed 7
 Shapes: ${Object.keys(UNITS).join(', ')}, motif(heart), text("HI")
-After a shape: (words, numbers, h=5) :B/C/D colours · :B,C,D cycles · *3 · ~ mirror · ^ flip · @top @bot`;
+After a shape: (words, numbers, h=5, n=4) :B/C/D colours · :B,C,D cycles · *3 · ~ mirror · ^ flip · @top @bot @rand
+diamond(rings, n=4):B/C/D/E rings through up to six colours`;

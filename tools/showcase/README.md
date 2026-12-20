@@ -18,3 +18,9 @@ node tools/showcase/survey.mjs .          # measures every recipe, writes survey
 node tools/showcase/tube.mjs . showcase/tubes             # all six sets, five views each
 node tools/showcase/tube.mjs . showcase/tubes oak-geometric   # one set
 ```
+
+Collection sheets for the README (every loom-band style once, then a dozen designs from five styles):
+
+```
+node tools/showcase/sheets.mjs . showcase/collections
+```

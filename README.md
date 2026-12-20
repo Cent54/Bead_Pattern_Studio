@@ -18,16 +18,50 @@ Then open http://localhost:8765.
 ## Features
 
 - **Layers:** stacked pattern layers (stripes, motifs, symmetry, scripts and more) plus hand edits on top.
-- **Pattern language:** write ancient and tribal patterns as text, plus a random geometry generator.
+- **Pattern language:** write patterns as text. 29 styles write scripts for you: nine ancient and tribal styles
+  and twenty loom-band styles (confetti, diamond chains, little flowers, Aztec medallions, snowflakes, plaits,
+  tartan, scrolls, rainbow chevrons, zigzags, ring chains, rosettes, daisies, squares and keys, feathers,
+  God's eyes, hexagon chains, staircases, folk embroidery and narrow 5-wide bands). Plus a random geometry generator.
+- **12 ideas at a time:** every generator can show a dozen designs to pick from, in its own colours or yours
+  (“Keep my colours”), and save them side by side as one collection sheet.
 - **Tile grid:** paint a small tile with brushes and mirror painting; it repeats down the band
   (straight, mirrored, flipped, half turn, kaleidoscope, half drop, brick).
 - **Five engines:** wave function collapse, reaction-diffusion, knotwork and Truchet tiles,
   paper marbling, and patchwork quilt.
 - **Colour harmony:** a perceptual (OKLCH) colour plane, ten harmony rules, placement that gives touching colours
   the most contrast, and a "fix low contrast" action.
+- **21 colourways**, including folk red, trade beads, black and gold, violet night, teal and gold, and lilac and fern.
 - **3D view:** wrap the pattern around a wrist, or view it flat.
 - **Maker mode:** step through the bracelet one bead at a time.
 - **Keyboard shortcuts:** press `?` in the app for the full list.
+
+## Loom-band generators
+
+Each band below was written by one of the twenty loom-band styles; every click writes a new one.
+
+![Twenty loom-band generators](showcase/collections/all-loom-band-styles.jpg)
+
+Collection sheets (Export → Collection sheet, or “Save as sheet” under 12 ideas) put a dozen designs from one
+style side by side in one set of colours:
+
+| | |
+|---|---|
+| ![Folk embroidery](showcase/collections/folk.jpg) | ![Little flowers](showcase/collections/blossom.jpg) |
+| ![Rainbow chevrons](showcase/collections/rainbow.jpg) | ![God's eyes](showcase/collections/ojo.jpg) |
+
+![Diamond and ring chains](showcase/collections/chain.jpg)
+
+### New in the pattern language
+
+```
+s = snow:B/C | daisy(6):E/D | rosette:C/D/E    # new shapes, picked at random
+repeat s gap(1) dot:D@rand gap(1)              # @rand drops a shape anywhere across the band
+middle diamond(rings, n=4):B/C/D/E             # rings cycle through up to six colours
+mirror along                                   # copy the first half onto the second (or across, both)
+```
+
+New shapes: `flower` (diag, pointed, open), `snow`, `ring`, `hex`, `braid`, `plaid`, `scroll`, `rosette`, `daisy`,
+`box`, `feather`, `stair`.
 
 ## Showcase
 

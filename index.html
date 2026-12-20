@@ -44,11 +44,13 @@
       <p class="lead">Start from a design, then change its layers, colours and size. Every design is built from layers you can edit.</p>
       <div class="gencard">
         <b>Pattern generators</b>
-        <div class="genrow"><select id="genStyle" aria-label="Ancient or tribal style"></select><button id="genLang" class="btn sm acc">Write a pattern</button></div>
-        <div class="genrow"><select id="genForm" aria-label="Kind of geometry"></select><button id="genGeo" class="btn sm acc">Random geometry</button></div>
-        <div class="genrow"><select id="genEng" aria-label="Pattern engine"></select><button id="genRun" class="btn sm acc">Run engine</button></div>
-        <p class="hint">Each click makes a new design. Change its script or settings in the Layers tab.</p>
+        <div class="genrow"><select id="genStyle" aria-label="Pattern style"></select><button id="genLang" class="btn sm acc">Write a pattern</button><button id="genLangMany" class="btn sm" title="12 ideas to pick from">12 ideas</button></div>
+        <div class="genrow"><select id="genForm" aria-label="Kind of geometry"></select><button id="genGeo" class="btn sm acc">Random geometry</button><button id="genGeoMany" class="btn sm" title="12 ideas to pick from">12 ideas</button></div>
+        <div class="genrow"><select id="genEng" aria-label="Pattern engine"></select><button id="genRun" class="btn sm acc">Run engine</button><button id="genEngMany" class="btn sm" title="12 ideas to pick from">12 ideas</button></div>
+        <label class="chip"><input type="checkbox" id="genKeep"> Keep my colours</label>
+        <p class="hint">Each click makes a new design; “12 ideas” shows a dozen to pick from. Change a design's script or settings in the Layers tab.</p>
       </div>
+      <div id="genGrid" class="gengrid" hidden></div>
       <div id="recipeTags" class="chips tags" aria-label="Filter designs"></div>
       <div id="recipes" class="recipes"></div>
     </section>

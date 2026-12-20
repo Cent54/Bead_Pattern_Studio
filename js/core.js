@@ -35,6 +35,12 @@ export const COLORWAYS = [
   { n: 'Embers', c: [P('#121212', 'Opaque black'), P('#e2361f', 'Flame red'), P('#f36a1d', 'Orange'), P('#f7a21b', 'Amber'), P('#f4d23a', 'Yellow'), P('#8f1d14', 'Deep red', 'matte'), P('#c99a3c', 'Gold', 'metallic'), P('#f2ede4', 'Cream')] },
   { n: 'Terracotta & gold', c: [P('#151313', 'Matte black', 'matte'), P('#f1ece4', 'Chalk white'), P('#c0503d', 'Terracotta'), P('#7e2a24', 'Oxblood', 'matte'), P('#d9a777', 'Rose gold', 'metallic'), P('#e58a6a', 'Coral'), P('#b8873b', 'Antique gold', 'metallic'), P('#5a4a42', 'Umber', 'matte')] },
   { n: 'Bright blocks', c: [P('#f6f4ee', 'Opaque white'), P('#151515', 'Opaque black'), P('#e23b2e', 'Red'), P('#f5c518', 'Yellow'), P('#1f6fd1', 'Royal blue'), P('#2d9b4e', 'Green'), P('#8e3fb0', 'Purple'), P('#f08a24', 'Orange')] },
+  { n: 'Folk red', c: [P('#f4f1ea', 'Opaque white'), P('#c8102e', 'Red'), P('#1a1a1a', 'Opaque black'), P('#c9a227', 'Gold', 'metallic'), P('#8a1c2b', 'Deep red'), P('#e98a9a', 'Rose pink'), P('#2f5d3a', 'Forest green'), P('#f2c14e', 'Yellow')] },
+  { n: 'Trade beads', c: [P('#f2efe6', 'Chalk white'), P('#d62828', 'Red'), P('#f77f00', 'Orange'), P('#fcbf49', 'Yellow'), P('#1d1d1d', 'Opaque black'), P('#2ec4b6', 'Turquoise'), P('#1d4e89', 'Cobalt'), P('#8d5524', 'Brown', 'matte')] },
+  { n: 'Black & gold', c: [P('#111111', 'Opaque black'), P('#d4af37', 'Gold', 'metallic'), P('#a08c7a', 'Taupe', 'matte'), P('#f5f3ee', 'Opaque white'), P('#9a9a9a', 'Silver', 'metallic'), P('#5a4636', 'Bronze', 'metallic'), P('#e8d9b5', 'Champagne', 'pearl'), P('#3a3a3a', 'Charcoal', 'matte')] },
+  { n: 'Violet night', c: [P('#141014', 'Matte black', 'matte'), P('#c04fc0', 'Orchid'), P('#8e1f4f', 'Wine'), P('#e07ad0', 'Pink'), P('#4b4b4b', 'Grey', 'matte'), P('#6a2c91', 'Purple'), P('#ff9ec7', 'Light pink'), P('#d4af37', 'Gold', 'metallic')] },
+  { n: 'Teal & gold', c: [P('#7fd6cc', 'Aqua'), P('#151515', 'Opaque black'), P('#e8cf6a', 'Gold', 'metallic'), P('#ffffff', 'White'), P('#2a8a80', 'Teal'), P('#c0392b', 'Red'), P('#f4a259', 'Peach'), P('#3d5a80', 'Blue')] },
+  { n: 'Lilac & fern', c: [P('#f6f2f7', 'Opaque white'), P('#b48ad6', 'Lilac'), P('#1f6b4f', 'Fern green'), P('#c9a227', 'Gold', 'metallic'), P('#e7d8f2', 'Pale lilac', 'pearl'), P('#7d4fa5', 'Purple'), P('#9ccf9a', 'Mint'), P('#5c4033', 'Brown', 'matte')] },
 ];
 
 export const clone = (o) => JSON.parse(JSON.stringify(o));
