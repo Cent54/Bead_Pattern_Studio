@@ -96,6 +96,79 @@ The renders are made by [tools/showcase](tools/showcase).
 | `js/chart.js`, `js/core.js` | Chart drawing and shared helpers |
 | `showcase/`, `tools/showcase/` | Example renders, and the scripts that make them |
 
+## Many designs on one tube
+
+A long tube lying on the floor, wrapped with 12 to 17 different designs from the library, rendered with the app's own bead model.
+Each tube is shown from five camera angles. Click a picture to see it at full size.
+
+### Geometric and woven on oak
+
+14 designs: Greek key, chevron, houndstooth, tartan, gingham, herringbone, Aztec, honeycomb and more.
+
+[![Geometric and woven on oak](showcase/tubes/tube-oak-geometric-three-quarter.jpg)](showcase/tubes/tube-oak-geometric-three-quarter.jpg)
+
+| | |
+|---|---|
+| [![Geometric and woven on oak, low angle](showcase/tubes/tube-oak-geometric-low-angle.jpg)](showcase/tubes/tube-oak-geometric-low-angle.jpg) | [![Geometric and woven on oak, top down](showcase/tubes/tube-oak-geometric-top-down.jpg)](showcase/tubes/tube-oak-geometric-top-down.jpg) |
+| [![Geometric and woven on oak, close left](showcase/tubes/tube-oak-geometric-close-left.jpg)](showcase/tubes/tube-oak-geometric-close-left.jpg) | [![Geometric and woven on oak, close right](showcase/tubes/tube-oak-geometric-close-right.jpg)](showcase/tubes/tube-oak-geometric-close-right.jpg) |
+
+### The five engines on dark walnut
+
+12 designs from the engines: grown maze and kilim, coral, spots, Truchet arcs, knotwork, marbling, swirls, patchwork quilt, a painted tile, a random-geometry maze and a cellular automaton.
+
+[![The five engines on dark walnut](showcase/tubes/tube-walnut-engines-three-quarter.jpg)](showcase/tubes/tube-walnut-engines-three-quarter.jpg)
+
+| | |
+|---|---|
+| [![The five engines on dark walnut, low angle](showcase/tubes/tube-walnut-engines-low-angle.jpg)](showcase/tubes/tube-walnut-engines-low-angle.jpg) | [![The five engines on dark walnut, top down](showcase/tubes/tube-walnut-engines-top-down.jpg)](showcase/tubes/tube-walnut-engines-top-down.jpg) |
+| [![The five engines on dark walnut, close left](showcase/tubes/tube-walnut-engines-close-left.jpg)](showcase/tubes/tube-walnut-engines-close-left.jpg) | [![The five engines on dark walnut, close right](showcase/tubes/tube-walnut-engines-close-right.jpg)](showcase/tubes/tube-walnut-engines-close-right.jpg) |
+
+### Little motifs on concrete
+
+12 designs: mushrooms, camo, paw prints, leopard, snowflakes, rainbow fade, a lattice, moons, clovers, sparkles, evil eyes and spooky shapes.
+
+[![Little motifs on concrete](showcase/tubes/tube-concrete-motifs-three-quarter.jpg)](showcase/tubes/tube-concrete-motifs-three-quarter.jpg)
+
+| | |
+|---|---|
+| [![Little motifs on concrete, low angle](showcase/tubes/tube-concrete-motifs-low-angle.jpg)](showcase/tubes/tube-concrete-motifs-low-angle.jpg) | [![Little motifs on concrete, top down](showcase/tubes/tube-concrete-motifs-top-down.jpg)](showcase/tubes/tube-concrete-motifs-top-down.jpg) |
+| [![Little motifs on concrete, close left](showcase/tubes/tube-concrete-motifs-close-left.jpg)](showcase/tubes/tube-concrete-motifs-close-left.jpg) | [![Little motifs on concrete, close right](showcase/tubes/tube-concrete-motifs-close-right.jpg)](showcase/tubes/tube-concrete-motifs-close-right.jpg) |
+
+### Ancient and tribal on tile
+
+12 designs: sampler, keycross, fire leaf, Baltic, kilim, Andean, Ndebele, piano and random-geometry tiles, charms and shards.
+
+[![Ancient and tribal on tile](showcase/tubes/tube-tile-ancient-three-quarter.jpg)](showcase/tubes/tube-tile-ancient-three-quarter.jpg)
+
+| | |
+|---|---|
+| [![Ancient and tribal on tile, low angle](showcase/tubes/tube-tile-ancient-low-angle.jpg)](showcase/tubes/tube-tile-ancient-low-angle.jpg) | [![Ancient and tribal on tile, top down](showcase/tubes/tube-tile-ancient-top-down.jpg)](showcase/tubes/tube-tile-ancient-top-down.jpg) |
+| [![Ancient and tribal on tile, close left](showcase/tubes/tube-tile-ancient-close-left.jpg)](showcase/tubes/tube-tile-ancient-close-left.jpg) | [![Ancient and tribal on tile, close right](showcase/tubes/tube-tile-ancient-close-right.jpg)](showcase/tubes/tube-tile-ancient-close-right.jpg) |
+
+### A random mix on linen
+
+14 designs picked at random from the library.
+
+[![A random mix on linen](showcase/tubes/tube-linen-mixed-three-quarter.jpg)](showcase/tubes/tube-linen-mixed-three-quarter.jpg)
+
+| | |
+|---|---|
+| [![A random mix on linen, low angle](showcase/tubes/tube-linen-mixed-low-angle.jpg)](showcase/tubes/tube-linen-mixed-low-angle.jpg) | [![A random mix on linen, top down](showcase/tubes/tube-linen-mixed-top-down.jpg)](showcase/tubes/tube-linen-mixed-top-down.jpg) |
+| [![A random mix on linen, close left](showcase/tubes/tube-linen-mixed-close-left.jpg)](showcase/tubes/tube-linen-mixed-close-left.jpg) | [![A random mix on linen, close right](showcase/tubes/tube-linen-mixed-close-right.jpg)](showcase/tubes/tube-linen-mixed-close-right.jpg) |
+
+### A long tube: 17 designs on oak
+
+17 designs picked at random, the longest tube in the set.
+
+[![A long tube: 17 designs on oak](showcase/tubes/tube-oak-mixed-long-three-quarter.jpg)](showcase/tubes/tube-oak-mixed-long-three-quarter.jpg)
+
+| | |
+|---|---|
+| [![A long tube: 17 designs on oak, low angle](showcase/tubes/tube-oak-mixed-long-low-angle.jpg)](showcase/tubes/tube-oak-mixed-long-low-angle.jpg) | [![A long tube: 17 designs on oak, top down](showcase/tubes/tube-oak-mixed-long-top-down.jpg)](showcase/tubes/tube-oak-mixed-long-top-down.jpg) |
+| [![A long tube: 17 designs on oak, close left](showcase/tubes/tube-oak-mixed-long-close-left.jpg)](showcase/tubes/tube-oak-mixed-long-close-left.jpg) | [![A long tube: 17 designs on oak, close right](showcase/tubes/tube-oak-mixed-long-close-right.jpg)](showcase/tubes/tube-oak-mixed-long-close-right.jpg) |
+
+The tube renders are made by `tools/showcase/tube.mjs`.
+
 ## License
 
 [MIT](LICENSE): free to use, copy, modify and share.

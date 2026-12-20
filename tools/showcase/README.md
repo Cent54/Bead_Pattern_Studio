@@ -10,3 +10,11 @@ node tools/showcase/cap.mjs . showcase gif        # 30-frame GIF turntables
 node tools/showcase/cap.mjs . showcase video      # 8 s MP4 turntables
 node tools/showcase/cap.mjs . showcase stills coral,quilt   # only some designs
 ```
+
+Tube pictures (a long tube on a floor, many designs around it):
+
+```
+node tools/showcase/survey.mjs .          # measures every recipe, writes survey.json (already included)
+node tools/showcase/tube.mjs . showcase/tubes             # all six sets, five views each
+node tools/showcase/tube.mjs . showcase/tubes oak-geometric   # one set
+```
