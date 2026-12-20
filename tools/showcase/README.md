@@ -24,3 +24,5 @@ Collection sheets for the README (every loom-band style once, then a dozen desig
 ```
 node tools/showcase/sheets.mjs . showcase/collections
 ```
+
+Add a comma-separated list to render only some sheets, for example `kenyan-african,zulu,new-engines`.

@@ -385,3 +385,21 @@ html.making, html.making body { overflow: hidden }
 .keys div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 14px }
 .keys kbd { font: 600 12px ui-monospace, monospace; padding: 2px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--chip); white-space: nowrap }
 .recipe.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset }
+
+/* name, message and team rows; flags & teams; colour rules; shopping; join check */
+.genrow input { flex: 1 1 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--line, #ccc); border-radius: 8px; font: inherit; background: var(--panel, #fff); color: inherit; }
+.tradinfo { font-size: 13px; line-height: 1.45; }
+.tradinfo ul { margin: 4px 0 8px; padding-left: 18px; }
+.tradinfo .mean { display: grid; grid-template-columns: 18px auto 1fr; gap: 4px 8px; align-items: center; margin: 6px 0; }
+.tradinfo .mean i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+.tradres { font-size: 13px; margin-top: 6px; }
+.tradres div::before { content: '✓ '; color: #2a8c4a; font-weight: 700; }
+.tradres div.no::before { content: '✗ '; color: #c62026; }
+.shopctl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; font-size: 13px; }
+.shopctl input { width: 56px; }
+.shopctl select { flex: 1 1 120px; }
+.joincv { width: 100%; height: 96px; display: block; border-radius: 8px; background: #f3efe6; }
+.codekey { word-break: break-word; }
+.codekey .warn { color: #c62026; }
+.tchip { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; margin: 2px 8px 2px 0; }
+.tchip i { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }

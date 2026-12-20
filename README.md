@@ -18,19 +18,40 @@ Then open http://localhost:8765.
 ## Features
 
 - **Layers:** stacked pattern layers (stripes, motifs, symmetry, scripts and more) plus hand edits on top.
-- **Pattern language:** write patterns as text. 29 styles write scripts for you: nine ancient and tribal styles
-  and twenty loom-band styles (confetti, diamond chains, little flowers, Aztec medallions, snowflakes, plaits,
+- **Pattern language:** write patterns as text. 33 styles write scripts for you: eight ancient and tribal styles,
+  five African beadwork styles (Ndebele blocks, Ndebele houses and razor blades, Zulu love letters, Maasai collar
+  blocks, Kenyan shield and flag colours) and twenty loom-band styles (confetti, diamond chains, little flowers, Aztec medallions, snowflakes, plaits,
   tartan, scrolls, rainbow chevrons, zigzags, ring chains, rosettes, daisies, squares and keys, feathers,
-  God's eyes, hexagon chains, staircases, folk embroidery and narrow 5-wide bands). Plus a random geometry generator.
+  God's eyes, hexagon chains, staircases, folk embroidery and narrow 5-wide bands). Plus a random geometry generator
+  with 22 kinds, including target rings, star bands, waves, chevrons, argyle, spirals, tartan setts, halftone dots,
+  carpet fractals and fish scales.
+- **Name bracelets:** type a name and pick a style (hearts, stars, plain, all the way round, letters down the band,
+  Kenyan colours, Maasai blocks), or ask for 12 ideas.
+- **Hidden messages:** Morse code or binary in bead colours. The layer card prints the key and reads the finished
+  chart back, so you can check the message survives.
+- **Flags and team colours:** ten flags (Kenya, Uganda, Tanzania, Rwanda, Ethiopia, South Africa, Ghana, Nigeria,
+  South Sudan, Jamaica), club and school colour pairs, and your own saved teams. Make a flag band or a team band
+  (hoops, stripes, chevrons, checks, diamonds) with the team's name on it.
+- **Kenyan and African beadwork:** a Kenyan & Maasai motif library (shields, acacia, cow, mountain, sun, hut,
+  collar, ladder, diamond eye), colour rules and the meanings most often given for Maasai, Kenyan flag, Ndebele and
+  Zulu work, and a "Check my design" button that tests a design against those rules.
+- **Size calculator:** bracelet, cuff, anklet, choker, collar, headband, ring, belt or keyring; measure in cm or
+  inches, and it sets rows and columns for your bead and stitch.
+- **Shopping list:** beads to buy per colour with spare (%), how many bracelets you are making, grams and packs,
+  copied as text or downloaded as a spreadsheet (CSV).
+- **How it joins:** shows the end of the band next to its start, finds the pattern's repeat, and offers to set the
+  length so the repeat joins cleanly around the wrist.
 - **12 ideas at a time:** every generator can show a dozen designs to pick from, in its own colours or yours
   (“Keep my colours”), and save them side by side as one collection sheet.
 - **Tile grid:** paint a small tile with brushes and mirror painting; it repeats down the band
   (straight, mirrored, flipped, half turn, kaleidoscope, half drop, brick).
-- **Five engines:** wave function collapse, reaction-diffusion, knotwork and Truchet tiles,
-  paper marbling, and patchwork quilt.
+- **Fifteen engines:** wave function collapse, reaction-diffusion, knotwork and Truchet tiles,
+  paper marbling, patchwork quilt, stained glass, contour lines, frost and lightning, life-like automata,
+  climbing vines, ripples and quasicrystals, twisted cords, sandpiles, hitomezashi stitches and perfect mazes.
 - **Colour harmony:** a perceptual (OKLCH) colour plane, ten harmony rules, placement that gives touching colours
   the most contrast, and a "fix low contrast" action.
-- **21 colourways**, including folk red, trade beads, black and gold, violet night, teal and gold, and lilac and fern.
+- **25 colourways**, including folk red, trade beads, black and gold, violet night, teal and gold, lilac and fern,
+  Maasai, Kenya flag, Ndebele brights and Zulu love letter.
 - **3D view:** wrap the pattern around a wrist, or view it flat.
 - **Maker mode:** step through the bracelet one bead at a time.
 - **Keyboard shortcuts:** press `?` in the app for the full list.
@@ -62,6 +83,25 @@ mirror along                                   # copy the first half onto the se
 
 New shapes: `flower` (diag, pointed, open), `snow`, `ring`, `hex`, `braid`, `plaid`, `scroll`, `rosette`, `daisy`,
 `box`, `feather`, `stair`.
+
+## Ten more engines and ten more geometry generators
+
+![Ten more pattern engines](showcase/collections/new-engines.jpg)
+
+![Ten more geometry generators](showcase/collections/new-geometry.jpg)
+
+## Kenyan and African beadwork
+
+![Kenyan and African designs](showcase/collections/kenyan-african.jpg)
+
+| | |
+|---|---|
+| ![Maasai collar blocks](showcase/collections/maasai.jpg) | ![Zulu love letters](showcase/collections/zulu.jpg) |
+
+![Ndebele houses and razor blades](showcase/collections/ndebele-houses.jpg)
+
+Colour meanings differ between families, regions and generations; the app gives the ones most often told and
+says so. The designs are written by generators from simple traditional shapes, not copied from any one piece.
 
 ## Showcase
 
@@ -122,7 +162,8 @@ The renders are made by [tools/showcase](tools/showcase).
 | `index.html`, `css/app.css` | Page and styles |
 | `js/app.js` | UI and interaction |
 | `js/gen.js` | Layers, recipes and rendering |
-| `js/engines.js` | The five pattern engines |
+| `js/engines.js` | The fifteen pattern engines |
+| `js/extras.js` | Names, hidden messages, flags and teams, size calculator, shopping maths, join check, colour rules |
 | `js/color.js` | Colour science and palette tools |
 | `js/lang.js` | Pattern language |
 | `js/maker.js` | Bead-by-bead maker mode |

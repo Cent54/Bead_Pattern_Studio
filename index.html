@@ -47,8 +47,11 @@
         <div class="genrow"><select id="genStyle" aria-label="Pattern style"></select><button id="genLang" class="btn sm acc">Write a pattern</button><button id="genLangMany" class="btn sm" title="12 ideas to pick from">12 ideas</button></div>
         <div class="genrow"><select id="genForm" aria-label="Kind of geometry"></select><button id="genGeo" class="btn sm acc">Random geometry</button><button id="genGeoMany" class="btn sm" title="12 ideas to pick from">12 ideas</button></div>
         <div class="genrow"><select id="genEng" aria-label="Pattern engine"></select><button id="genRun" class="btn sm acc">Run engine</button><button id="genEngMany" class="btn sm" title="12 ideas to pick from">12 ideas</button></div>
+        <div class="genrow"><input id="nameIn" maxlength="24" placeholder="Type a name" aria-label="Name for the bracelet" spellcheck="false"><select id="nameStyle" aria-label="Name style"></select><button id="nameGo" class="btn sm acc">Name bracelet</button><button id="nameMany" class="btn sm" title="12 ideas to pick from">12 ideas</button></div>
+        <div class="genrow"><input id="msgIn" maxlength="40" placeholder="A secret message" aria-label="Hidden message" spellcheck="false"><select id="msgCode" aria-label="Code"></select><button id="msgGo" class="btn sm acc">Hide a message</button></div>
+        <div class="genrow"><select id="flagSel" aria-label="Flag or team colours"></select><select id="flagLay" aria-label="Layout"></select><button id="flagGo" class="btn sm acc">Flag or team band</button></div>
         <label class="chip"><input type="checkbox" id="genKeep"> Keep my colours</label>
-        <p class="hint">Each click makes a new design; “12 ideas” shows a dozen to pick from. Change a design's script or settings in the Layers tab.</p>
+        <p class="hint">Each click makes a new design; “12 ideas” shows a dozen to pick from. A team band puts the name you typed on it. Change a design's script or settings in the Layers tab.</p>
       </div>
       <div id="genGrid" class="gengrid" hidden></div>
       <div id="recipeTags" class="chips tags" aria-label="Filter designs"></div>
@@ -132,6 +135,17 @@
       <h3>Colourways</h3>
       <p class="hint">The same pattern in other colours. Click one to use it.</p>
       <div id="colorways" class="colorways"></div>
+      <h3>Flags &amp; team colours</h3>
+      <div class="field"><span>Colours</span><select id="teamSel"></select></div>
+      <div id="teamSw" class="tchips"></div>
+      <div class="btnrow"><button class="btn sm acc" id="teamUse">Use these colours</button><button class="btn sm" id="teamDel" hidden>Delete this team</button></div>
+      <div class="genrow"><input id="teamName" maxlength="30" placeholder="My team's name" aria-label="Team name"><button class="btn sm" id="teamSave" title="Saves the first three colours of your palette">Save my colours as a team</button></div>
+      <h3>Colour rules</h3>
+      <p class="hint">Traditional African beadwork has its own colour rules and meanings. Meanings vary between families and regions; these are the ones most often given.</p>
+      <div class="field"><span>Tradition</span><select id="tradSel"></select></div>
+      <div id="tradInfo" class="tradinfo"></div>
+      <div class="btnrow"><button class="btn sm acc" id="tradUse">Use these colours</button><button class="btn sm" id="tradCheck">Check my design</button><button class="btn sm" id="tradStart">Start a design</button></div>
+      <div id="tradResult" class="tradres"></div>
     </section>
 
     <section class="pane" data-pane="image">
@@ -158,11 +172,14 @@
       <div class="field"><span>Length (rows)</span><div class="num"><button class="ib sm" data-step="h:-5" aria-label="Shorter">−</button><input type="number" id="hIn" min="1" max="1500"><button class="ib sm" data-step="h:5" aria-label="Longer">+</button></div></div>
       <div class="field"><span>Stitch</span><select id="stitchSel"></select></div>
       <div class="field"><span>Bead</span><select id="beadSel"></select></div>
-      <h3>Fit a wrist</h3>
-      <div class="field"><span>Wrist (cm)</span><input type="number" id="wristIn" min="10" max="30" step="0.5" value="16"></div>
-      <div class="field"><span>Ease (cm)</span><input type="number" id="easeIn" min="0" max="5" step="0.5" value="1.5"></div>
+      <h3>Size calculator</h3>
+      <div class="field"><span>Making</span><select id="itemSel"></select></div>
+      <div class="field"><span>Units</span><select id="unitSel"><option value="cm">Centimetres</option><option value="in">Inches</option></select></div>
+      <div class="field"><span id="measLbl">Wrist</span><input type="number" id="wristIn" min="0.5" max="200" step="0.5" value="16"></div>
+      <div class="field"><span id="easeLbl">Ease</span><input type="number" id="easeIn" min="-20" max="40" step="0.5" value="1.5"></div>
+      <div class="field"><span id="widthLbl">Band width</span><input type="number" id="widthIn" min="0.2" max="40" step="0.1" value="1.8"></div>
       <p class="fit" id="fitText"></p>
-      <button class="btn acc" id="fitBtn">Set the length</button>
+      <div class="btnrow"><button class="btn acc" id="fitBtn">Set the length</button><button class="btn" id="sizeBtn">Set length and width</button></div>
       <h3>Chart</h3>
       <div class="field"><span>Repeat length (rows)</span><input type="number" id="repeatIn" min="0" max="400" value="0"></div>
       <div class="field"><span>Beads look</span><select id="lookSel"><option value="bead">Like beads</option><option value="flat">Flat chart</option></select></div>
@@ -204,8 +221,20 @@
     <section class="card" id="infoCard">
       <h2>Materials</h2>
       <div id="sizeInfo" class="sizeinfo"></div>
+      <div class="shopctl">
+        <label>Spare <input type="number" id="spareIn" min="0" max="100" step="5" value="10"> %</label>
+        <label>Making <input type="number" id="qtyIn" min="1" max="500" value="1"></label>
+        <select id="packSel" aria-label="Pack size"></select>
+      </div>
       <div id="counts" class="counts"></div>
-      <div class="btnrow"><button class="btn sm" id="copyList">Copy shopping list</button></div>
+      <div class="btnrow"><button class="btn sm" id="copyList">Copy shopping list</button><button class="btn sm" id="csvList">Download list (CSV)</button></div>
+    </section>
+
+    <section class="card" id="joinCard">
+      <div class="cardh"><h2>How it joins</h2></div>
+      <canvas id="joinCv" class="joincv" aria-label="The last rows of the pattern, the join, then the first rows"></canvas>
+      <p id="joinText" class="hint"></p>
+      <div class="btnrow"><button class="btn sm" id="joinFix" hidden>Make it join</button></div>
     </section>
 
     <section class="card" id="alongCard">

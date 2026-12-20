@@ -5,6 +5,7 @@ import { Chart, SYMBOLS } from './chart.js';
 import { Maker } from './maker.js';
 import { HELP as LANG_HELP } from './lang.js';
 import { engineDoc, engineNote, fitTile, starterTile, ENGINES, variations } from './gen.js';
+import { FLAGS, TEAMS, paletteOf, flagDoc, teamDoc, TEAM_LAYOUTS, NAME_STYLES, nameDoc, CODES, codeText, messageDoc, readMessage, joinCheck, ITEMS, sizeCalc, PACKS, shopping, shoppingCsv, TRADITIONS, checkRules } from './extras.js';
 import { hexToLch, lchToHex, lchToLab, oklabToRgb, maxChroma, colourName, HARMONIES, harmony, adjacency, assignColours, weakestPair, fixContrast, hexToLab, mostDifferent } from './color.js';
 
 {
@@ -388,9 +389,10 @@ $('recipes').addEventListener('click', (e) => {
 // ---------- pattern generators ----------
 {
   // styles in two groups: the ancient & tribal set, then the loom-band set
-  const keys = Object.keys(STYLES).filter((k) => k !== 'any'), cut = keys.indexOf('confetti');
+  const AFRICA = ['ndebele', 'ndebelehouse', 'zulu', 'maasai', 'kenya'];
+  const keys = Object.keys(STYLES).filter((k) => k !== 'any' && !AFRICA.includes(k)), cut = keys.indexOf('confetti');
   const opts = (ks) => ks.map((k) => `<option value="${k}">${esc(STYLES[k])}</option>`).join('');
-  $('genStyle').innerHTML = `<optgroup label="Ancient & tribal">${opts(keys.slice(0, cut))}</optgroup><optgroup label="Loom bands">${opts(keys.slice(cut))}</optgroup><option value="any">Mix of everything</option>`;
+  $('genStyle').innerHTML = `<optgroup label="Ancient & tribal">${opts(keys.slice(0, cut))}</optgroup><optgroup label="African beadwork">${opts(AFRICA)}</optgroup><optgroup label="Loom bands">${opts(keys.slice(cut))}</optgroup><option value="any">Mix of everything</option>`;
 }
 $('genForm').innerHTML = '<option value="any">Any kind</option>' + Object.entries(GEO_FORMS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
 const keepPal = () => ($('genKeep').checked ? A.doc.palette : null);
@@ -398,13 +400,50 @@ $('genLang').onclick = () => { const d = langDoc($('genStyle').value, undefined,
 $('genEng').innerHTML = '<option value="any">Any engine</option>' + Object.entries(ENGINES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
 $('genRun').onclick = runEngineDoc;
 function runEngineDoc() { const d = engineDoc($('genEng').value, undefined, keepPal()); d.bead = A.doc.bead; setDoc(d, 'Pattern engine'); toast(d.name + ': its settings are in the Layers tab.'); }
+// names, hidden messages, flags and teams
+$('nameStyle').innerHTML = Object.entries(NAME_STYLES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('') + '<option value="any">Any style</option>';
+$('msgCode').innerHTML = Object.entries(CODES).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+const nameText = () => $('nameIn').value.trim() || 'Amani';
+$('nameGo').onclick = () => { const d = nameDoc(nameText(), $('nameStyle').value, undefined, keepPal()); d.bead = A.doc.bead; setDoc(d, 'Name bracelet'); toast(d.name + ': change the name in the Layers tab.'); };
+$('nameMany').onclick = () => showVariations('name', nameText(), 'Name bracelets for ' + nameText());
+$('nameIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('nameGo').click(); });
+$('msgGo').onclick = () => {
+  const t = $('msgIn').value.trim() || 'I LOVE YOU', d = messageDoc(t, $('msgCode').value, undefined, keepPal()); d.bead = A.doc.bead;
+  setDoc(d, 'Hidden message'); toast('Message hidden: the key is in the Layers tab.');
+};
+$('msgIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('msgGo').click(); });
+const myTeams = () => store.get('bps:teams') || [];
+// every set of team colours: flags, clubs, schools and the ones saved here
+function teamList() {
+  return [...FLAGS.map((f) => ({ key: 'f:' + f.id, g: 'Flags', n: f.n, cols: f.cols, flag: f.id })), ...TEAMS.map((t, i) => ({ key: 't:' + i, g: t.g, n: t.n, cols: t.cols })), ...myTeams().map((t, i) => ({ key: 'm:' + i, g: 'My teams', n: t.n, cols: t.cols }))];
+}
+function teamOptions(sel) {
+  const list = teamList(), groups = [...new Set(list.map((t) => t.g))], v = sel.value;
+  sel.innerHTML = groups.map((g) => `<optgroup label="${esc(g)}">${list.filter((t) => t.g === g).map((t) => `<option value="${t.key}">${esc(t.n)}</option>`).join('')}</optgroup>`).join('');
+  if (v && list.some((t) => t.key === v)) sel.value = v;
+}
+const teamOf = (key) => teamList().find((t) => t.key === key) || teamList()[0];
+function flagLayouts() {
+  const t = teamOf($('flagSel').value), v = $('flagLay').value;
+  $('flagLay').innerHTML = (t.flag ? '<option value="flag">The flag</option>' : '') + Object.entries(TEAM_LAYOUTS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+  if ([...$('flagLay').options].some((o) => o.value === v)) $('flagLay').value = v;
+}
+teamOptions($('flagSel')); flagLayouts();
+$('flagSel').addEventListener('change', flagLayouts);
+$('flagGo').onclick = () => {
+  const t = teamOf($('flagSel').value), lay = $('flagLay').value;
+  const d = lay === 'flag' && t.flag ? flagDoc(t.flag, Math.max(9, A.doc.w)) : teamDoc(t.cols, lay, $('nameIn').value, A.doc.w >= 7 ? A.doc.w : 11);
+  d.bead = A.doc.bead; setDoc(d, 'Team band'); toast(d.name);
+};
 $('genGeo').onclick = () => { const d = geoDoc($('genForm').value, undefined, keepPal()); d.bead = A.doc.bead; setDoc(d, 'Random geometry'); toast(d.name + ': change it in the Layers tab.'); };
 
 // ---------- variations grid: a dozen designs from one generator ----------
 let genSet = null, ggJob = 0;
 const selName = (id) => $(id).selectedOptions[0]?.textContent || '';
 function showVariations(kind, key, label) {
-  genSet = { kind, key, label, docs: variations(kind, key, 12, keepPal()) };
+  const seed0 = Math.floor(Math.random() * 1e9);
+  const docs = kind === 'name' ? Array.from({ length: 12 }, (_, k) => nameDoc(key, 'any', (seed0 + k * 7919) % 1e9, keepPal())) : variations(kind, key, 12, keepPal());
+  genSet = { kind, key, label, docs };
   renderGenGrid();
 }
 $('genLangMany').onclick = () => showVariations('lang', $('genStyle').value, selName('genStyle'));
@@ -457,7 +496,7 @@ $('addLayer').onclick = () => {
   layersChanged(); commit('Add layer'); renderLayersPanel(); refresh();
 };
 const COLOR_LABEL = { fill: 'Colour', split: 'First, then second', stripes: 'Colours in order', geo: 'Colours in order', noise: 'Colours', motifs: 'Colours', text: 'Colour', scatter: 'Colours', border: 'Colours', gradient: 'Colours in order', weave: 'Colours', tile: 'Colour', code: 'Dots and 1s', sym: 'Colours in bands' };
-const ENGINE_COLS = { wfc: ['Sample colours (. B C D…)', ''], rd: ['Colours from low to high', ''], knot: ['Areas', 'Lines'], marble: ['Water, then inks', ''], patch: ['Blocks', 'Seams'] };
+const ENGINE_COLS = { wfc: ['Sample colours (. B C D…)', ''], rd: ['Colours from low to high', ''], knot: ['Areas', 'Lines'], marble: ['Water, then inks', ''], patch: ['Blocks', 'Seams'], glass: ['Glass', 'Lead lines'], contour: ['Ground, then levels', 'Lines (one per level)'], frost: ['Ground, then oldest to newest', ''], life: ['Dead, then alive (first born to last)', ''], vine: ['Ground, stem, leaves, flowers', ''], ripple: ['Colours from low to high', ''], cords: ['Ground, then cords', 'Outline'], sand: ['0, 1, 2 and 3 grains', ''], sashiko: ['Areas', 'Stitches'], maze: ['Walls, then paths', 'Longest route'] };
 const COLOR2_LABEL = { motifs: 'Accent colours', text: 'Outline', tile: 'Accent', code: 'Dashes and 0s', sym: 'Outline' };
 function slotsHtml(list, vals, [min, max], none, label) {
   const pal = A.doc.palette;
@@ -493,6 +532,7 @@ function layerCard(l, k) {
   if (ec) body += `<p class="hint">${esc(engineNote(l, A.doc))}</p>`;
   body += T.params.filter((p) => !p.show || p.show(l, info)).map((p) => paramHtml(p, l)).join('');
   if (l.type === 'raster') body += `<p class="hint">Picture, ${l.rw} × ${l.rh} beads.</p>`;
+  if (l.type === 'code') body += codeNote(l);
   const m = A.doc.palette[l.mask];
   body += `<div class="lrow"><span>Only paint on</span><div class="slots"><button class="sw${m ? '' : ' none'}" data-list="mask" data-slot="0" style="${m ? `--c:${m.c}` : ''}" title="${m ? esc(m.n) : 'Anywhere'}" aria-label="Paint only on ${m ? esc(m.n) : 'any colour'}"></button><small>${m ? esc(m.n) : 'Anywhere'}</small></div></div>`;
   return `<div class="layer${l.on ? '' : ' off'}${closed ? ' closed' : ''}" data-id="${l.id}">
@@ -857,6 +897,48 @@ $('colorways').addEventListener('click', (e) => {
   A.doc.palette = A.doc.palette.map((_, i) => ({ ...cw.c[i % cw.c.length] }));
   paletteChanged('Colourway', true); renderPalette(); renderLayersPanel(); toast(cw.n);
 });
+
+// ---------- flags & team colours ----------
+function usePalette(p, label) {
+  A.doc.palette = Array.from({ length: Math.max(A.doc.palette.length, Math.min(p.length, 8)) }, (_, i) => ({ ...p[i % p.length] }));
+  paletteChanged(label, true); renderPalette(); renderLayersPanel(); toast(label);
+}
+function renderTeam() {
+  const t = teamOf($('teamSel').value);
+  $('teamSw').innerHTML = t.cols.map(([c, n]) => `<span class="tchip"><i style="background:${c}"></i>${esc(n)}</span>`).join('');
+  $('teamDel').hidden = !$('teamSel').value.startsWith('m:');
+}
+teamOptions($('teamSel')); renderTeam();
+$('teamSel').addEventListener('change', renderTeam);
+$('teamUse').onclick = () => { const t = teamOf($('teamSel').value); usePalette(paletteOf(t.cols), t.n + ' colours'); };
+$('teamSave').onclick = () => {
+  const n = $('teamName').value.trim() || 'My team', used = counts().map((k, i) => [k, i]).filter(([k]) => k > 0).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([, i]) => i);
+  const cols = (used.length ? used : [0, 1, 2]).map((i) => A.doc.palette[i]).filter(Boolean).map((p) => [p.c, p.n]);
+  const all = myTeams().filter((t) => t.n !== n).concat([{ n, cols }]);
+  store.set('bps:teams', all);
+  teamOptions($('teamSel')); teamOptions($('flagSel')); $('teamSel').value = 'm:' + (all.length - 1); renderTeam(); toast(`Saved “${n}”: ${cols.map((c) => c[1]).join(', ')}`);
+};
+$('teamDel').onclick = () => {
+  const i = +$('teamSel').value.slice(2), all = myTeams(), gone = all.splice(i, 1)[0];
+  store.set('bps:teams', all); $('teamSel').value = ''; teamOptions($('teamSel')); teamOptions($('flagSel')); renderTeam(); if (gone) toast('Deleted ' + gone.n);
+};
+
+// ---------- colour rules of African beadwork ----------
+$('tradSel').innerHTML = Object.entries(TRADITIONS).map(([k, t]) => `<option value="${k}">${esc(t.n)}</option>`).join('');
+function renderTrad() {
+  const T = TRADITIONS[$('tradSel').value], cw = COLORWAYS[T.cw].c;
+  const mean = T.meanings ? `<div class="mean">${Object.entries(T.meanings).map(([n, m]) => { const p = cw.find((x) => x.n === n); return `<i style="--c:${p ? p.c : '#ccc'}"></i><b>${esc(n)}</b><span>${esc(m)}</span>`; }).join('')}</div>` : '';
+  $('tradInfo').innerHTML = `<ul>${T.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>${mean ? '<b>Colour meanings, as often told</b>' + mean : ''}`;
+  $('tradResult').innerHTML = '';
+}
+renderTrad();
+$('tradSel').addEventListener('change', renderTrad);
+$('tradUse').onclick = () => { const T = TRADITIONS[$('tradSel').value]; usePalette(COLORWAYS[T.cw].c, T.n + ' colours'); };
+$('tradStart').onclick = () => { const T = TRADITIONS[$('tradSel').value], d = langDoc(T.style, undefined, COLORWAYS[T.cw].c.map((p) => ({ ...p }))); d.bead = A.doc.bead; setDoc(d, T.n + ' design'); toast(d.name + ': its script is in the Layers tab.'); };
+$('tradCheck').onclick = () => {
+  const k = $('tradSel').value, r = checkRules(k, A.cells, A.doc.w, A.doc.h, A.doc.palette);
+  $('tradResult').innerHTML = r.map((x) => `<div class="${x.ok ? '' : 'no'}">${esc(x.text)}</div>`).join('') || '<div>Nothing to check.</div>';
+};
 
 
 // ---------- tile grid editor ----------
@@ -1259,16 +1341,27 @@ function renderSetup() {
   $('lookSel').value = A.opts.look; $('symChk').checked = A.opts.symbols; $('gridChk').checked = A.opts.grid; $('centerChk').checked = A.opts.center;
   renderFit();
 }
+$('itemSel').innerHTML = Object.entries(ITEMS).map(([k, it]) => `<option value="${k}">${esc(it.n)}</option>`).join('');
+const inUnit = () => ($('unitSel').value === 'in' ? 2.54 : 1);
+function setItem(k, first) {
+  const it = ITEMS[k] || ITEMS.bracelet, u = inUnit();
+  $('measLbl').textContent = `${it.what} (${$('unitSel').value})`; $('easeLbl').textContent = `Ease (${$('unitSel').value})`; $('widthLbl').textContent = `Band width (${$('unitSel').value})`;
+  if (!first) { const dp = u > 1 ? 2 : 1; $('wristIn').value = fmt(it.def / u, dp); $('easeIn').value = fmt(it.ease / u, dp); $('widthIn').value = fmt(it.width / u, dp); }
+}
 function fitTarget() {
-  const wrist = +$('wristIn').value || 16, ease = +$('easeIn').value || 0;
-  const clasp = A.view3.ends === 'clasp' ? 2.5 : 0;
-  const cm = wrist + ease - clasp;
-  return { cm, rows: Math.max(4, Math.round((cm * 10 - (A.G.pey ? A.G.ch / 2 : 0)) / A.G.ch)), clasp };
+  const u = inUnit(), clasp = A.view3.ends === 'clasp' ? 2.5 : 0;
+  const s = sizeCalc({ cm: (+$('wristIn').value || 16) * u, ease: (+$('easeIn').value || 0) * u, widthCm: (+$('widthIn').value || 1.8) * u, bead: A.doc.bead, stitch: A.doc.stitch, clasp });
+  return { ...s, cm: s.len, clasp };
 }
 function renderFit() {
-  const t = fitTarget(), now = A.G.length / 10;
-  $('fitText').innerHTML = `Beading length <b>${fmt(t.cm)} cm</b>, that is <b>${t.rows} rows</b>.<br>Now: ${A.doc.h} rows, ${fmt(now)} cm.${t.clasp ? ' Leaves 2.5 cm for the clasp.' : ' Tie cords keep it adjustable.'}`;
+  const t = fitTarget(), u = inUnit(), un = $('unitSel').value, now = A.G.length / 10;
+  $('fitText').innerHTML = `Beading length <b>${fmt(t.cm / u)} ${un}</b> = <b>${t.rows} rows</b>; width ${fmt(t.widthCm / u)} ${un} = <b>${t.cols} beads across</b> (${t.beads.toLocaleString()} beads).<br>Now: ${A.doc.w} × ${A.doc.h}, ${fmt(now / u)} ${un} long.${t.clasp ? ' Leaves 2.5 cm for the clasp.' : ''}`;
 }
+$('itemSel').addEventListener('change', (e) => { setItem(e.target.value); renderFit(); });
+$('unitSel').addEventListener('change', () => { const f = $('unitSel').value === 'in' ? 1 / 2.54 : 2.54; for (const id of ['wristIn', 'easeIn', 'widthIn']) $(id).value = fmt((+$(id).value || 0) * f, f < 1 ? 2 : 1); setItem($('itemSel').value, true); renderFit(); });
+$('widthIn').addEventListener('input', renderFit);
+setItem('bracelet', true);
+$('sizeBtn').onclick = () => { const t = fitTarget(); resizeDoc(t.cols, t.rows); toast(`Size set to ${t.cols} × ${t.rows}`); };
 function resizeDoc(w, h) {
   w = clamp(w | 0, 1, 120); h = clamp(h | 0, 1, 1500);
   const d = A.doc;
@@ -1298,16 +1391,29 @@ $('gridChk').addEventListener('change', (e) => { A.opts.grid = e.target.checked;
 $('centerChk').addEventListener('change', (e) => { A.opts.center = e.target.checked; chart.draw(); savePrefs(); });
 
 // ---------- materials ----------
+$('packSel').innerHTML = Object.entries(PACKS).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join('');
+const shopOpts = () => ({ spare: clamp(+$('spareIn').value || 0, 0, 100), qty: clamp(+$('qtyIn').value | 0 || 1, 1, 500), pack: +$('packSel').value || 0 });
+{
+  const s = store.get('bps:shop');
+  if (s) { $('spareIn').value = s.spare; $('qtyIn').value = s.qty; $('packSel').value = String(s.pack); }
+  for (const id of ['spareIn', 'qtyIn', 'packSel']) $(id).addEventListener('input', () => { store.set('bps:shop', shopOpts()); renderInfo(); });
+}
+// the key for a hidden message, and what the finished chart reads as
+function codeNote(l) {
+  const key = codeText(l.text, l.code), got = A.cells ? readMessage(A.cells, A.doc.w, A.doc.h, l) : '';
+  const want = String(l.text || '').toUpperCase().trim(), ok = got === want || (l.code === 'morse' && got === want.replace(/[^A-Z0-9 ]/g, '').replace(/\s+/g, ' '));
+  return `<p class="hint codekey"><b>Key:</b> ${esc(key) || '–'}<br><b>Reads back as:</b> ${got ? esc(got) : '<i>nothing yet</i>'} ${ok ? '✓' : '<span class="warn">– make the band longer or the code beads stand out</span>'}</p>`;
+}
 function renderInfo() {
+  renderJoin();
   const G = A.G, d = A.doc, b = G.bead, cnt = counts(), total = G.n;
   const wcm = G.width / 10, lcm = G.length / 10;
   $('sizeInfo').innerHTML = `<div><b>${d.w} × ${d.h}</b><small>beads across × rows</small></div><div><b>${fmt(lcm)} cm</b><small>${fmt(lcm / 2.54)} in long, ${fmt(wcm)} cm wide</small></div><div><b>${total.toLocaleString()}</b><small>beads, about ${fmt(total / b.perGram)} g</small></div>`;
-  const max = Math.max(...cnt, 1);
-  const rows = cnt.map((n, i) => [n, i]).filter(([n]) => n > 0).sort((a, c) => c[0] - a[0]);
-  $('counts').innerHTML = rows.map(([n, i]) => {
-    const p = d.palette[i];
-    return `<div class="crow2"><i style="--c:${p.c}"></i><span class="nm">${SYMBOLS[i]} · ${esc(p.n)}</span><span class="n">${n.toLocaleString()} · ${fmt(n / b.perGram)} g</span><div class="bar"><span style="width:${((n / max) * 100).toFixed(1)}%"></span></div></div>`;
-  }).join('') + `<p class="extra">${threadText()} Weights are about: ${b.name} runs near ${b.perGram} beads per gram. Buy 10–20% extra.</p>`;
+  const max = Math.max(...cnt, 1), o = shopOpts(), list = shopping(cnt, d.palette, d.bead, o);
+  $('counts').innerHTML = list.map((r) => {
+    const i = r.i, p = r.p;
+    return `<div class="crow2"><i style="--c:${p.c}"></i><span class="nm">${SYMBOLS[i]} · ${esc(p.n)}</span><span class="n" title="${r.exact.toLocaleString()} in the pattern${o.qty > 1 ? ' (all ' + o.qty + ')' : ''}">buy ${r.need.toLocaleString()} · ${fmt(r.grams)} g${o.pack ? ` · ${r.packs} × ${o.pack} g` : ''}</span><div class="bar"><span style="width:${((cnt[i] / max) * 100).toFixed(1)}%"></span></div></div>`;
+  }).join('') + `<p class="extra">${o.qty > 1 ? `For ${o.qty} bracelets, ` : ''}${o.spare}% spare included. ${threadText()} ${b.name} runs near ${b.perGram} beads per gram.</p>`;
 }
 function threadText() {
   const G = A.G, lcm = G.length / 10;
@@ -1315,12 +1421,37 @@ function threadText() {
   return `Thread: about ${fmt((G.n * 0.7) / 100 + 1, 1)} m in total, in workable lengths.`;
 }
 function shoppingList() {
-  const d = A.doc, G = A.G, b = G.bead, cnt = counts();
-  const lines = [`${d.name}`, `${d.w} × ${d.h} beads · ${STITCHES[d.stitch]} · ${b.name} · ${fmt(G.length / 10)} × ${fmt(G.width / 10)} cm`, ''];
-  cnt.forEach((n, i) => { if (n) { const p = d.palette[i]; lines.push(`${SYMBOLS[i]}  ${p.n} (${FINISHES[p.f].toLowerCase()}, ${p.c}): ${n} beads, about ${fmt(n / b.perGram)} g`); } });
+  const d = A.doc, G = A.G, b = G.bead, o = shopOpts();
+  const lines = [`${d.name}`, `${d.w} × ${d.h} beads · ${STITCHES[d.stitch]} · ${b.name} · ${fmt(G.length / 10)} × ${fmt(G.width / 10)} cm`, `Making ${o.qty} · ${o.spare}% spare included`, ''];
+  for (const r of shopping(counts(), d.palette, d.bead, o)) lines.push(`${SYMBOLS[r.i]}  ${r.p.n} (${FINISHES[r.p.f]?.toLowerCase() || r.p.f}, ${r.p.c}): buy ${r.need} beads, about ${fmt(r.grams)} g${o.pack ? `, ${r.packs} × ${o.pack} g` : ''} (${r.exact} in the pattern)`);
   lines.push('', threadText());
   return lines.join('\n');
 }
+$('csvList').onclick = () => { const o = shopOpts(); saveFile(fileBase() + '-shopping.csv', new Blob([shoppingCsv(shopping(counts(), A.doc.palette, A.doc.bead, o), o.pack)], { type: 'text/csv' }), 'text'); };
+
+// ---------- how it joins around the wrist ----------
+function renderJoin() {
+  const d = A.doc, W = d.w, H = d.h, j = joinCheck(A.cells, W, H), cv = $('joinCv');
+  const k = Math.min(12, Math.floor(H / 2)), dpr = Math.min(2, devicePixelRatio || 1), cw = cv.clientWidth || 300, chh = cv.clientHeight || 96;
+  cv.width = cw * dpr; cv.height = chh * dpr;
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, cw, chh);
+  // the last k rows, the join, then the first k rows, read left to right
+  const s = Math.min((cw - 24) / (2 * k), (chh - 16) / W), x0 = (cw - 2 * k * s) / 2, y0 = (chh - W * s) / 2;
+  const rows = [...Array(k)].map((_, q) => H - k + q).concat([...Array(k)].map((_, q) => q));
+  rows.forEach((r, q) => { for (let c = 0; c < W; c++) { const v = A.cells[r * W + c]; g.fillStyle = v >= 0 ? d.palette[v].c : '#ffffff'; g.fillRect(x0 + q * s + 0.5, y0 + (W - 1 - c) * s + 0.5, s - 1, s - 1); } });
+  g.strokeStyle = j.clean ? '#2a8c4a' : '#c62026'; g.lineWidth = 2; g.setLineDash([4, 3]);
+  g.beginPath(); g.moveTo(x0 + k * s, y0 - 6); g.lineTo(x0 + k * s, y0 + W * s + 6); g.stroke(); g.setLineDash([]);
+  let t;
+  if (j.period && j.whole) t = `Joins cleanly: the pattern repeats every <b>${j.period}</b> rows and fits exactly ${j.fits} times.`;
+  else if (j.period) t = `The pattern repeats every <b>${j.period}</b> rows but fits ${fmt(j.fits, 2)} times, so a repeat is cut at the join. ${j.lo} or ${j.hi} rows would join cleanly.`;
+  else if (j.clean) t = 'Joins smoothly: the last row flows into the first like any other row.';
+  else t = `${j.seam} of ${W} beads change at the join (about ${fmt(j.usual)} change between other rows). Fine for a clasp or ties; for a seamless loop, try a design that repeats.`;
+  $('joinText').innerHTML = t + ' <small>Left of the line: the end of the band. Right: the start.</small>';
+  const fix = $('joinFix');
+  fix.hidden = !(j.period && !j.whole);
+  if (!fix.hidden) { const to = Math.abs(j.lo - H) <= Math.abs(j.hi - H) && j.lo >= 4 ? j.lo : j.hi; fix.textContent = `Make it join (${to} rows)`; fix.dataset.rows = to; }
+}
+$('joinFix').onclick = (e) => { const to = +e.currentTarget.dataset.rows; if (to) { resizeDoc(A.doc.w, to); toast(`Length set to ${to} rows: the repeat now joins`); } };
 async function copyText(t, what) {
   try { await navigator.clipboard.writeText(t); toast(what + ' copied'); }
   catch { showText(what, t); }

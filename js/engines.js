@@ -1,9 +1,10 @@
-// engines.js: five pattern engines for more complex beadwork.
+// engines.js: fifteen pattern engines for more complex beadwork.
 //   wfc    wave function collapse: learns which little neighbourhoods appear in a sample and grows new pattern
 //   rd     reaction–diffusion (Gray–Scott): spots, mazes and coral that grow like living tissue
 //   knot   Truchet and knotwork tiles: random tiles whose lines join up; areas coloured by graph colouring
 //   marble paper marbling: ink drops pushed by combs, solved exactly backwards for each bead
 //   patch  patchwork quilt: recursive block splits with quilt fills, coloured for contrast
+//   glass, contour, frost, life, vine, ripple, cords, sand, sashiko, maze: described at each section below
 // Every engine returns palette indices (-1 = clear) for a W × H band; cells are indexed r * W + c.
 import { rng } from './core.js';
 import { hexToLab, colourRegions, mostDifferent, fieldToRamp, sortByLightness, deltaE } from './color.js';
@@ -14,6 +15,16 @@ export const ENGINES = {
   knot: 'Knotwork & Truchet',
   marble: 'Paper marbling',
   patch: 'Patchwork quilt',
+  glass: 'Stained glass',
+  contour: 'Contour lines',
+  frost: 'Frost & lightning',
+  life: 'Life-like automata',
+  vine: 'Climbing vines',
+  ripple: 'Ripples & quasicrystals',
+  cords: 'Twisted cords',
+  sand: 'Sandpiles',
+  sashiko: 'Hitomezashi stitches',
+  maze: 'Perfect maze',
 };
 export const ENGINE_NOTES = {
   wfc: 'Learns every small patch of the sample and grows a new band where every patch could have come from the sample.',
@@ -21,6 +32,16 @@ export const ENGINE_NOTES = {
   knot: 'Random tiles whose lines always join up. The areas between the lines are coloured so neighbours differ.',
   marble: 'Drops of ink spread on water, then combs drag them. Each bead is traced back to the drop it came from.',
   patch: 'The band is split again and again into blocks, each sewn with a quilt fill and coloured against its neighbours.',
+  glass: 'Random points share out the band: every bead joins the nearest point (a Voronoi diagram), the points are evened out, and the panes are coloured so neighbours differ.',
+  contour: 'A smooth random landscape that joins up end to end, cut into levels like a map; the lines are where the level changes.',
+  frost: 'Beads wander at random until they touch the growing crystal and stick (diffusion-limited aggregation). Colours follow the order they stuck in.',
+  life: 'Every bead lives or dies by how many of its eight neighbours are alive, as in the Game of Life; other rules grow mazes, coral or blobs.',
+  vine: 'A wavy stem with branches that curl into each hollow and end in leaves, flowers or tendrils.',
+  ripple: 'Waves are added together and cut into bands: rings from drops, the still lines of a vibrating plate, or the never-repeating waves of a quasicrystal.',
+  cords: 'Cords wind around the bracelet; where they cross, the one nearer to you is drawn on top, so they twist and braid.',
+  sand: 'Grains are piled up; any bead with four or more topples, giving one to each neighbour, until all settle (the abelian sandpile). 0 to 3 grains pick the colour.',
+  sashiko: 'Japanese running-stitch rows: each row of stitches starts on or off, and the areas the stitches enclose always colour in two.',
+  maze: 'A perfect maze (one route between any two places), joined end to end around the wrist. Its longest route can be traced in its own colour.',
 };
 export const SAMPLES = {
   kilim: { n: 'Kilim diamonds', rows: ['....B.......B...', '...BCB.....BCB..', '..BC.CB...BC.CB.', '.BC.D.CB.BC.D.CB', 'BC.DDD.CBC.DDD.C', '.BC.D.CB.BC.D.CB', '..BC.CB...BC.CB.', '...BCB.....BCB..'] },
@@ -368,8 +389,368 @@ function patchEngine(l, W, Hs, ctx) {
   return out;
 }
 
+// ---------- helpers for engines 6–15 ----------
+const cols = (l, d) => { const c = (l.colors.length ? l.colors : d).filter((x) => x >= 0); return c.length ? c : d; };
+const col2 = (l) => (l.colors2 || []).find((c) => c >= 0) ?? -1;
+// Smooth noise that joins up end to end: a sum of waves with whole turns along the band.
+function waveField(W, Hs, R, n, size, stretch = 1) {
+  const ws = [];
+  for (let k = 0; k < n; k++) {
+    const turns = Math.max(1, Math.round((Hs / (W * size * stretch)) * (0.5 + R()))), ky = ((2 * Math.PI) / (W * size)) * (R() * 2 - 1);
+    ws.push([(2 * Math.PI * turns) / Hs, ky, R() * 6.283, 1 / (1 + k * 0.35)]);
+  }
+  const f = new Float32Array(W * Hs);
+  let lo = Infinity, hi = -Infinity;
+  for (let r = 0; r < Hs; r++) for (let c = 0; c < W; c++) {
+    let v = 0;
+    for (const [kx, ky, ph, a] of ws) v += a * Math.sin(kx * r + ky * c + ph);
+    f[r * W + c] = v; if (v < lo) lo = v; if (v > hi) hi = v;
+  }
+  for (let i = 0; i < f.length; i++) f[i] = Math.min(0.9999, (f[i] - lo) / (hi - lo || 1));
+  return f;
+}
+const pingpong = (k, n) => { if (n < 2) return 0; const m = k % (2 * n - 2); return m < n ? m : 2 * n - 2 - m; };
+
+// ---------- 6. stained glass (Voronoi) ----------
+export const GLASS = { glass: 'Stained glass (lead lines)', cells: 'Plain cells', crackle: 'Crackle glaze', pebbles: 'Pebbles' };
+function glassEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), mode = l.glass || 'glass', cs = Math.max(1.5, (+l.csize || 5) * (mode === 'crackle' ? 0.6 : 1));
+  const n = Math.max(3, Math.round((W * Hs) / (cs * cs))), px = new Float64Array(n), py = new Float64Array(n);
+  for (let k = 0; k < n; k++) { px[k] = R() * Hs; py[k] = R() * W; }
+  const wrap = (d) => d - Hs * Math.round(d / Hs), site = new Int32Array(W * Hs), d1 = new Float32Array(W * Hs);
+  const nb = Math.max(1, Math.floor(Hs / cs)), bw = Hs / nb;
+  const assign = () => {
+    const bins = Array.from({ length: nb }, () => []);
+    for (let k = 0; k < n; k++) bins[Math.min(nb - 1, Math.floor(pmod(px[k], Hs) / bw))].push(k);
+    const reach = Math.min(Math.floor(nb / 2), 2 + Math.ceil(W / bw));
+    for (let r = 0; r < Hs; r++) {
+      const b0 = Math.floor((r + 0.5) / bw);
+      for (let c = 0; c < W; c++) {
+        let best = -1, bd = Infinity;
+        for (let db = -reach; db <= reach; db++) for (const k of bins[pmod(b0 + db, nb)]) {
+          const dx = wrap(r + 0.5 - px[k]), dy = c + 0.5 - py[k], d = mode === 'pebbles' ? dx * dx + dy * dy * 1.3 : dx * dx + dy * dy;
+          if (d < bd) { bd = d; best = k; }
+        }
+        site[r * W + c] = best; d1[r * W + c] = Math.sqrt(bd);
+      }
+    }
+  };
+  assign();
+  if (mode !== 'crackle') for (let it = 0; it < 2; it++) {
+    // Lloyd relaxation: move every point to the middle of its cell, for evener glass
+    const sx = new Float64Array(n), sy = new Float64Array(n), cnt = new Float64Array(n);
+    for (let r = 0; r < Hs; r++) for (let c = 0; c < W; c++) { const k = site[r * W + c]; sx[k] += wrap(r + 0.5 - px[k]); sy[k] += c + 0.5; cnt[k]++; }
+    for (let k = 0; k < n; k++) if (cnt[k]) { px[k] = pmod(px[k] + sx[k] / cnt[k], Hs); py[k] = sy[k] / cnt[k]; }
+    assign();
+  }
+  const line = new Uint8Array(W * Hs), adj = Array.from({ length: n }, () => new Set()), sizes = new Array(n).fill(0);
+  for (let r = 0; r < Hs; r++) for (let c = 0; c < W; c++) {
+    const i = r * W + c, a = site[i], b = site[pmod(r + 1, Hs) * W + c], e = c + 1 < W ? site[i + 1] : a;
+    sizes[a]++;
+    if (a !== b) { adj[a].add(b); adj[b].add(a); }
+    if (a !== e) { adj[a].add(e); adj[e].add(a); }
+    if (mode !== 'cells' && (a !== b || a !== e)) line[i] = 1;
+    if (mode === 'pebbles' && d1[i] > cs * 0.5) line[i] = 1;
+  }
+  const reg = colourRegions(adj, cols(l, [1, 2, 3]), ctx.labs, l.cregion || 'contrast', R, sizes), lc = col2(l);
+  const out = new Int16Array(W * Hs);
+  for (let i = 0; i < out.length; i++) out[i] = line[i] ? lc : reg[site[i]];
+  return out;
+}
+
+// ---------- 7. contour lines ----------
+export const CONTOURS = { lines: 'Contour lines', terraces: 'Terraces', both: 'Terraces with lines', wood: 'Wood grain' };
+function contourEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), mode = l.contour || 'lines', L = Math.max(2, l.levels | 0 || 6), sc = Math.max(0.4, +l.scale || 1);
+  const f = waveField(W, Hs, R, 8, sc * 1.1, mode === 'wood' ? 4 : 1), lvl = new Int16Array(W * Hs);
+  for (let i = 0; i < f.length; i++) lvl[i] = Math.min(L - 1, Math.floor(f[i] * L));
+  let ramp = cols(l, [0, 1, 2, 3]);
+  if (l.lsort) ramp = sortByLightness(ramp, ctx.labs);
+  const lc = (l.colors2 || []).filter((c) => c >= 0), out = new Int16Array(W * Hs);
+  for (let r = 0; r < Hs; r++) for (let c = 0; c < W; c++) {
+    const i = r * W + c, v = lvl[i], edge = v !== lvl[pmod(r + 1, Hs) * W + c] || (c + 1 < W && v !== lvl[i + 1]);
+    const area = mode === 'lines' ? ramp[0] : mode === 'wood' ? ramp[v % Math.min(2, ramp.length)] : ramp[pingpong(v, ramp.length)];
+    const lineCol = lc.length ? lc[v % lc.length] : ramp[(ramp.length - 1) % ramp.length];
+    out[i] = edge && mode !== 'terraces' ? lineCol : area;
+  }
+  return out;
+}
+
+// ---------- 8. frost and lightning (diffusion-limited aggregation) ----------
+export const FROSTS = { frost: 'Frost from both edges', moss: 'Moss from one edge', tree: 'Lightning from the middle', coral: 'Coral from scattered seeds' };
+function frostEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), mode = l.frost || 'frost', n = W * Hs, age = new Int32Array(n).fill(-1);
+  const target = Math.round(n * Math.min(0.7, Math.max(0.05, (+l.fill || 25) / 100)));
+  let count = 0;
+  const put = (r, c) => { const i = pmod(r, Hs) * W + c; if (age[i] < 0) age[i] = count++; };
+  const gap = Math.max(2, Math.round(W / 3));
+  if (mode === 'frost') for (let r = 0; r < Hs; r += gap) { put(r + Math.floor(R() * gap), 0); put(r + Math.floor(R() * gap), W - 1); }
+  else if (mode === 'moss') for (let r = 0; r < Hs; r += gap) put(r + Math.floor(R() * gap), 0);
+  else if (mode === 'tree') for (let r = 0; r < Hs; r += W) put(r + Math.floor(R() * 3), W >> 1);
+  else for (let k = 0, m = Math.max(2, Math.round(n / 70)); k < m; k++) put(Math.floor(R() * Hs), Math.floor(R() * W));
+  const touch = (r, c) => (c > 0 && age[r * W + c - 1] >= 0) || (c < W - 1 && age[r * W + c + 1] >= 0) || age[pmod(r - 1, Hs) * W + c] >= 0 || age[pmod(r + 1, Hs) * W + c] >= 0;
+  let budget = 3e6;
+  while (count < target && budget > 0) {
+    let r = Math.floor(R() * Hs), c = mode === 'frost' ? (W >> 1) + Math.floor((R() - 0.5) * 3) : mode === 'moss' ? W - 1 : mode === 'tree' ? (R() < 0.5 ? 0 : W - 1) : Math.floor(R() * W);
+    c = Math.max(0, Math.min(W - 1, c));
+    if (age[r * W + c] >= 0 || touch(r, c)) { budget -= 5; continue; }
+    for (let s = 0; s < W * W * 6 && budget > 0; s++, budget--) {
+      if (touch(r, c)) { age[r * W + c] = count++; break; }
+      const d = Math.floor(R() * 4);
+      if (d === 0) r = pmod(r + 1, Hs); else if (d === 1) r = pmod(r - 1, Hs); else if (d === 2) { if (c < W - 1) c++; } else if (c > 0) c--;
+      if (age[r * W + c] >= 0) break; // cannot happen with sticking on touch, kept as a guard
+    }
+  }
+  const ramp = cols(l, [0, 1, 2, 3]), ground = ramp[0], ink = ramp.length > 1 ? ramp.slice(1) : ramp, out = new Int16Array(n);
+  for (let i = 0; i < n; i++) out[i] = age[i] < 0 ? ground : ink[Math.min(ink.length - 1, Math.floor((age[i] / Math.max(1, count)) * ink.length))];
+  return out;
+}
+
+// ---------- 9. life-like cellular automata ----------
+export const LIFE = { maze: 'Maze (B3/S12345)', mazectric: 'Corridors (B3/S1234)', coral: 'Coral (B3/S45678)', anneal: 'Blobs (anneal)', camo: 'Camouflage (majority vote)', life: 'Game of Life', highlife: 'HighLife', day: 'Day & night' };
+const LIFE_RULES = { maze: ['3', '12345'], mazectric: ['3', '1234'], coral: ['3', '45678'], anneal: ['4678', '35678'], camo: ['5678', '45678'], life: ['3', '23'], highlife: ['36', '23'], day: ['3678', '34678'] };
+function lifeEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), [b, s] = LIFE_RULES[l.life] || LIFE_RULES.maze, born = new Uint8Array(9), keep = new Uint8Array(9);
+  for (const ch of b) born[+ch] = 1;
+  for (const ch of s) keep[+ch] = 1;
+  const n = W * Hs, dens = Math.min(0.9, Math.max(0.05, (+l.fill || 40) / 100));
+  let cur = new Uint8Array(n), nxt = new Uint8Array(n);
+  const age = new Int32Array(n);
+  if (['maze', 'mazectric'].includes(l.life) && l.start === 'sparks') {
+    // mazes and coral grow out from a few small sparks
+    for (let k = 0, m = Math.max(2, Math.round((Hs / W) * 1.5)); k < m; k++) {
+      const r0 = Math.floor(R() * Hs), c0 = Math.floor(R() * Math.max(1, W - 3));
+      for (let dr = 0; dr < 5; dr++) for (let dc = 0; dc < 5; dc++) if (c0 + dc < W && R() < Math.max(0.45, dens)) cur[pmod(r0 + dr, Hs) * W + c0 + dc] = 1;
+    }
+  } else for (let i = 0; i < n; i++) cur[i] = R() < (['maze', 'mazectric'].includes(l.life) ? dens * 0.35 : dens) ? 1 : 0;
+  const gens = Math.max(1, Math.min(400, l.gens | 0 || 40)), start = cur.slice();
+  for (let g = 0, tries = 0; g < gens; g++) {
+    for (let r = 0; r < Hs; r++) {
+      const rm = pmod(r - 1, Hs) * W, r0 = r * W, rp = pmod(r + 1, Hs) * W;
+      for (let c = 0; c < W; c++) {
+        // the band's edges act as mirrors, so shapes are not eaten away at the sides
+        const cl = c > 0 ? c - 1 : c, cr = c < W - 1 ? c + 1 : c;
+        let k = cur[rm + c] + cur[rp + c] + cur[rm + cl] + cur[r0 + cl] + cur[rp + cl] + cur[rm + cr] + cur[r0 + cr] + cur[rp + cr];
+
+        const v = cur[r0 + c] ? keep[k] : born[k];
+        nxt[r0 + c] = v; age[r0 + c] = v ? age[r0 + c] + 1 : 0;
+      }
+    }
+    [cur, nxt] = [nxt, cur];
+    if (!cur.some(Boolean) && tries++ < 3) {
+      // everything died out: start again from a random soup
+      for (let i = 0; i < n; i++) cur[i] = R() < Math.max(0.3, dens) ? 1 : 0;
+      age.fill(0); g = -1; void start;
+    }
+  }
+  const ramp = cols(l, [0, 1, 2, 3]), out = new Int16Array(n);
+  if (l.lcol === 'regions') {
+    const A = labelRegions(cur, W, Hs), D = labelRegions(cur.map((v) => 1 - v), W, Hs), N = A.n + D.n;
+    const id = (i) => (cur[i] ? A.lab[i] : A.n + D.lab[i]), adj = Array.from({ length: N }, () => new Set());
+    for (let r = 0; r < Hs; r++) for (let c = 0; c < W; c++) {
+      const i = r * W + c, a = id(i), x = id(pmod(r + 1, Hs) * W + c);
+      if (a !== x) { adj[a].add(x); adj[x].add(a); }
+      if (c + 1 < W) { const y = id(i + 1); if (a !== y) { adj[a].add(y); adj[y].add(a); } }
+    }
+    const reg = colourRegions(adj, ramp, ctx.labs, l.cregion || 'contrast', R, [...A.sizes, ...D.sizes]);
+    for (let i = 0; i < n; i++) out[i] = reg[id(i)];
+    return out;
+  }
+  // colour by when each bead was born, so growth shows as rings
+  const ink = ramp.length > 1 ? ramp.slice(1) : ramp;
+  let first = gens, last = 0;
+  for (let i = 0; i < n; i++) if (cur[i]) { const b = gens - age[i]; if (b < first) first = b; if (b > last) last = b; }
+  for (let i = 0; i < n; i++) out[i] = cur[i] ? ink[Math.min(ink.length - 1, Math.floor(((gens - age[i] - first) / Math.max(1, last - first + 1)) * ink.length))] : ramp[0];
+  return out;
+}
+
+// ---------- 10. climbing vines ----------
+export const VINES = { leafy: 'Leafy vine', flowering: 'Flowering vine', curly: 'Curly tendrils', twin: 'Two vines twining' };
+function vineEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), mode = l.vine || 'leafy', cs = cols(l, [0, 1, 2, 3]);
+  const ground = cs[0], stem = cs[1 % cs.length], leaf = cs[2 % cs.length], bloom = cs[3 % cs.length];
+  const g = new Int16Array(W * Hs).fill(ground), cy = (W - 1) / 2;
+  const plot = (x, y, c) => { const cc = Math.round(y); if (cc < 0 || cc >= W) return; g[pmod(Math.round(x), Hs) * W + cc] = c; };
+  const disc = (x, y, rad, c) => { const k = Math.ceil(rad); for (let dx = -k; dx <= k; dx++) for (let dy = -k; dy <= k; dy++) if (dx * dx + dy * dy <= rad * rad + 0.3) plot(x + dx, y + dy, c); };
+  const leafAt = (x, y, th, len, wid, c) => {
+    for (let t = 0; t <= 1; t += 0.5 / len) { const w = wid * Math.sin(Math.PI * Math.min(1, t * 1.15)); for (let s = -w; s <= w; s += 0.4) plot(x + Math.cos(th) * t * len - Math.sin(th) * s, y + Math.sin(th) * t * len + Math.cos(th) * s, c); }
+  };
+  const turns = Math.max(1, Math.round(Hs / Math.max(6, +l.vwave || W * 1.7))), amp = cy * (mode === 'twin' ? 0.62 : 0.42);
+  const phases = mode === 'twin' ? [0, Math.PI] : [R() * 6.283], q = Hs / (4 * turns);
+  const yAt = (x, ph) => cy + amp * Math.sin((2 * Math.PI * turns * x) / Hs + ph);
+  const tips = [];
+  for (const ph of phases) for (let k = 0; k < 2 * turns; k++) {
+    if (mode === 'twin' && R() < 0.4) continue;
+    // a branch leaves each crest and curls down into the hollow beside it
+    const a = Math.PI / 2 + k * Math.PI - ph, xc = (a / (2 * Math.PI * turns)) * Hs, side = Math.sin(a + ph) > 0 ? -1 : 1;
+    let x = xc - q * 0.45, y = yAt(x, ph), th = Math.atan2(side * 0.9, 1), curv = side * (0.12 + R() * 0.08) * (mode === 'curly' ? 1.6 : 1);
+    const len = Math.max(3, amp * (mode === 'curly' ? 2.6 : 1.6) * (0.8 + R() * 0.4));
+    for (let s = 0; s < len; s += 0.4) { plot(x, y, stem); x += Math.cos(th) * 0.4; y += Math.sin(th) * 0.4; th += curv * 0.4; if (mode === 'curly') curv *= 1.03; if (y < 0.5 || y > W - 1.5) th -= Math.sign(Math.sin(th)) * 0.4; }
+    tips.push({ x, y, th, k });
+  }
+  for (const ph of phases) for (let x = 0; x < Hs; x += 0.25) plot(x, yAt(x, ph), stem);
+  const lw = Math.max(0.8, W / 12), ll = Math.max(2.5, W / 3.5);
+  if (mode === 'leafy' || mode === 'flowering') for (const ph of phases) for (let k = 1; k < 4 * turns; k += 2) {
+    // little leaves along the main stem
+    const x = ((k + 0.5) / (4 * turns)) * Hs;
+    leafAt(x, yAt(x, ph), (k % 4 === 1 ? 1 : -1) * 1.1, ll * 0.6, lw * 0.7, leaf);
+  }
+  for (const t of tips) {
+    if (mode === 'leafy' || (mode === 'twin' && t.k % 2)) leafAt(t.x, t.y, t.th, ll, lw, leaf);
+    else if (mode === 'flowering' || mode === 'twin') { const rr = Math.max(1, W / 9); for (let p = 0; p < 5; p++) { const a = (p * 2 * Math.PI) / 5; disc(t.x + Math.cos(a) * rr * 1.2, t.y + Math.sin(a) * rr * 1.2, rr * 0.75, leaf); } disc(t.x, t.y, rr * 0.7, bloom); }
+    else disc(t.x, t.y, 0.5, bloom);
+  }
+  return g;
+}
+
+// ---------- 11. ripples and quasicrystals ----------
+export const RIPPLES = { rings: 'Rings from drops', chladni: 'Chladni figures', quasi5: 'Quasicrystal (5-fold)', quasi7: 'Quasicrystal (7-fold)', moire: 'Moiré' };
+function rippleEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), mode = l.ripple || 'rings', sc = Math.max(0.4, +l.scale || 1), f = new Float32Array(W * Hs);
+  const wrap = (d) => d - Hs * Math.round(d / Hs), lam = sc * (mode === 'quasi5' || mode === 'quasi7' ? 6.5 : mode === 'moire' ? 3.5 : 4.5);
+  const src = Array.from({ length: Math.max(2, Math.round(Hs / (W * 1.2))) }, () => [R() * Hs, R() * W]);
+  const turns = Math.max(1, Math.round(Hs / (W * 1.5 * sc))), m = 1 + Math.floor(R() * 3), nn = m + 1 + Math.floor(R() * 2);
+  const ang = R() * 6.283, th = 0.18 + R() * 0.2;
+  for (let r = 0; r < Hs; r++) for (let c = 0; c < W; c++) {
+    const x = r + 0.5, y = c + 0.5;
+    let v = 0;
+    if (mode === 'rings') for (const [sx, sy] of src) v += Math.cos((Math.hypot(wrap(x - sx), y - sy) * 2 * Math.PI) / lam);
+    else if (mode === 'chladni') { const u = (Math.PI * turns * x * 2) / Hs, w = (Math.PI * y) / W; v = Math.cos(m * u) * Math.cos(nn * w) - Math.cos(nn * u) * Math.cos(m * w); }
+    else if (mode === 'moire') v = Math.cos((2 * Math.PI * (x * Math.cos(ang) + y * Math.sin(ang))) / lam) + Math.cos((2 * Math.PI * (x * Math.cos(ang + th) + y * Math.sin(ang + th))) / (lam * 1.05));
+    else { const k = mode === 'quasi7' ? 7 : 5; for (let j = 0; j < k; j++) { const a = (Math.PI * j) / k + ang; v += Math.cos((2 * Math.PI * (x * Math.cos(a) + (y - W / 2) * Math.sin(a))) / lam); } }
+    f[r * W + c] = v;
+  }
+  let lo = Infinity, hi = -Infinity;
+  for (const v of f) { if (v < lo) lo = v; if (v > hi) hi = v; }
+  for (let i = 0; i < f.length; i++) f[i] = Math.min(0.9999, (f[i] - lo) / (hi - lo || 1));
+  let ramp = cols(l, [0, 1, 2]);
+  if (l.lsort) ramp = sortByLightness(ramp, ctx.labs);
+  return fieldToRamp(f, W, Hs, ramp, l.cfield || 'bands');
+}
+
+// ---------- 12. twisted cords ----------
+export const CORDS = { twist: 'Twisted rope', braid: 'Three-strand braid', waves: 'Crossing waves', ribbons: 'Wide ribbons' };
+function cordEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), mode = l.cords || 'twist', k = mode === 'braid' ? 3 : Math.max(2, Math.min(6, l.ncords | 0 || 3));
+  const hw = Math.max(0.5, ((+l.cwidth || 2) * (mode === 'ribbons' ? 1.6 : 1)) / 2), A = Math.max(0.5, (W - 1) / 2 - hw * 0.6), cy = (W - 1) / 2;
+  const turns = Math.max(1, Math.round(Hs / Math.max(4, +l.turns || 18))), base = (2 * Math.PI * turns) / Hs;
+  const cord = Array.from({ length: k }, (_, j) => ({ ph: (2 * Math.PI * j) / k + (mode === 'waves' ? R() * 2 : 0), m: mode === 'waves' ? 1 + Math.floor(R() * 2) : 1, z: R() }));
+  const cs = cols(l, [0, 1, 2, 3]), ground = cs[0], inks = cs.length > 1 ? cs.slice(1) : cs, oc = col2(l), out = new Int16Array(W * Hs);
+  for (let r = 0; r < Hs; r++) {
+    const ys = cord.map((q) => { const t = base * q.m * (r + 0.5) + q.ph; return [cy + A * Math.sin(t), mode === 'braid' ? Math.sin(2 * t) : mode === 'waves' ? Math.cos(t) + q.z * 0.5 : Math.cos(t)]; });
+    for (let c = 0; c < W; c++) {
+      let best = -1, bz = -Infinity, near = false;
+      ys.forEach(([y, z], j) => { const d = Math.abs(c - y); if (d <= hw && z > bz) { bz = z; best = j; } else if (d <= hw + 1) near = true; });
+      out[r * W + c] = best >= 0 ? inks[best % inks.length] : near && oc >= 0 ? oc : ground;
+    }
+  }
+  return out;
+}
+
+// ---------- 13. sandpiles ----------
+export const SANDS = { drops: 'Grains dropped in the middle', identity: 'Identity pile (its own zero)', full: 'Full pile, then a nudge', rain: 'Grains rained at random' };
+function sandEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), mode = l.sand || 'drops', n = W * Hs, G = Math.max(10, l.grains | 0 || 800);
+  const stab = (v, box = 0) => {
+    // topple every pile of four or more; grains that fall off the top or bottom edge are lost
+    const q = [];
+    for (let i = 0; i < n; i++) if (v[i] >= 4) q.push(i);
+    let guard = 4e7;
+    while (q.length && guard-- > 0) {
+      const i = q.pop();
+      if (v[i] < 4) continue;
+      const t = v[i] >> 2, r = (i / W) | 0, c = i % W;
+      v[i] -= 4 * t;
+      // in box mode every block of 'box' rows is its own pile, with sinks at both ends
+      const a = pmod(r - 1, Hs) * W + c, b = pmod(r + 1, Hs) * W + c, lo = box && r % box === 0, hi = box && (r % box === box - 1 || r === Hs - 1);
+      if (!lo) { v[a] += t; if (v[a] >= 4) q.push(a); }
+      if (!hi) { v[b] += t; if (v[b] >= 4) q.push(b); }
+      if (c > 0) { v[i - 1] += t; if (v[i - 1] >= 4) q.push(i - 1); }
+      if (c < W - 1) { v[i + 1] += t; if (v[i + 1] >= 4) q.push(i + 1); }
+    }
+    return v;
+  };
+  let v = new Int32Array(n);
+  const cents = Math.max(1, Math.round(Hs / (W * 1.4))), mid = W >> 1;
+  if (mode === 'identity') { const bx = Math.max(3, Math.round(Hs / Math.max(1, Math.round(Hs / W)))); const a = stab(new Int32Array(n).fill(6), bx); v = stab(a.map((x) => 6 - x), bx); }
+  else if (mode === 'full') { v.fill(3); for (let k = 0; k < cents; k++) v[Math.floor(((k + 0.5) * Hs) / cents) * W + mid] += 1 + Math.floor(G / 400); stab(v); }
+  else if (mode === 'rain') { for (let k = 0; k < cents * 3; k++) v[Math.floor(R() * Hs) * W + Math.floor(R() * W)] += Math.round(G / 3); stab(v); }
+  else { for (let k = 0; k < cents; k++) v[Math.floor(((k + 0.5) * Hs) / cents) * W + mid] += G; stab(v); }
+  const cs = cols(l, [0, 1, 2, 3]), out = new Int16Array(n);
+  for (let i = 0; i < n; i++) out[i] = cs[Math.min(3, v[i]) % cs.length];
+  return out;
+}
+
+// ---------- 14. hitomezashi stitching ----------
+export const SASHIKO = { random: 'Random', diamonds: 'Diamonds', stairs: 'Steps', mixed: 'Half random, half steps' };
+function sashikoEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), s = Math.max(2, Math.min(5, l.ssize | 0 || 3)), mode = l.sashiko || 'random', odds = (l.odds ?? 50) / 100;
+  const nA = Math.ceil(W / s) + 1, nX = Math.ceil(Hs / s), midA = (nA - 1) / 2;
+  const bit = (k, isAcross) => {
+    if (mode === 'diamonds') {
+      // up-and-down counts with a repeat at each turn: the stitches fold into nested diamonds
+      if (!isAcross) return Math.floor(Math.abs(k - midA)) % 2;
+      const T = Math.max(1, nA - 1), v = k % (2 * T + 2);
+      return (v <= T ? v : 2 * T + 1 - v) % 2;
+    }
+    if (mode === 'stairs' || (mode === 'mixed' && isAcross)) return Math.floor(k / 2) % 2;
+    return R() < odds ? 1 : 0;
+  };
+  const along = Array.from({ length: nA }, (_, k) => bit(k, false)), across = Array.from({ length: nX }, (_, j) => bit(j, true));
+  const off = Math.floor((nA * s - s - W) / 2), line = new Uint8Array(W * Hs);
+  const segA = (k, j) => (pmod(j, nX) + along[pmod(k, nA)]) % 2 === 0, segX = (j, k) => (pmod(k, nA) + across[pmod(j, nX)]) % 2 === 0;
+  for (let r = 0; r < Hs; r++) for (let c = 0; c < W; c++) {
+    const y = c + off, onA = pmod(y, s) === 0, onX = r % s === 0, k = Math.floor(y / s), j = Math.floor(r / s);
+    let on = false;
+    if (onA && onX) on = segA(k, j) || segA(k, j - 1) || segX(j, k) || segX(j, k - 1);
+    else if (onA) on = segA(k, j);
+    else if (onX) on = segX(j, k);
+    line[r * W + c] = on ? 1 : 0;
+  }
+  return colourLinesAndRegions({ ...l, thick: 1 }, W, Hs, ctx, line, R);
+}
+
+// ---------- 15. perfect mazes ----------
+export const MAZES = { backtrack: 'Long and winding (backtracker)', prim: 'Bushy (Prim)', binary: 'Diagonal (binary tree)', braid: 'Loops, no dead ends' };
+function mazeEngine(l, W, Hs, ctx) {
+  const R = rng(l.seed || 1), cw = Math.max(1, Math.min(3, l.corr | 0 || 1)), p = cw + 1, mode = l.maze || 'backtrack';
+  const nc = Math.max(1, Math.floor((W - 1) / p)), nr = Math.max(2, Math.floor(Hs / p)), off = Math.floor((W - (nc * p + 1)) / 2);
+  const N = nr * nc, links = Array.from({ length: N }, () => new Set()), id = (i, j) => pmod(i, nr) * nc + j;
+  const nbs = (i, j) => [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].filter(([, b]) => b >= 0 && b < nc).map(([a, b]) => id(a, b));
+  const link = (a, b) => { links[a].add(b); links[b].add(a); };
+  if (mode === 'binary') { for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) { if (j + 1 < nc && R() < 0.5) link(id(i, j), id(i, j + 1)); else link(id(i, j), id(i + 1, j)); } }
+  else if (mode === 'prim') {
+    const seen = new Uint8Array(N), front = [];
+    const add = (c) => { seen[c] = 1; for (const d of nbs((c / nc) | 0, c % nc)) if (!seen[d]) front.push([c, d]); };
+    add(Math.floor(R() * N));
+    while (front.length) { const k = Math.floor(R() * front.length), [a, b] = front[k]; front[k] = front[front.length - 1]; front.pop(); if (seen[b]) continue; link(a, b); add(b); }
+  } else {
+    const seen = new Uint8Array(N), st = [Math.floor(R() * N)];
+    seen[st[0]] = 1;
+    while (st.length) {
+      const c = st[st.length - 1], opts = nbs((c / nc) | 0, c % nc).filter((d) => !seen[d]);
+      if (!opts.length) { st.pop(); continue; }
+      const d = opts[Math.floor(R() * opts.length)]; link(c, d); seen[d] = 1; st.push(d);
+    }
+    if (mode === 'braid') for (let c = 0; c < N; c++) if (links[c].size === 1) { const opts = nbs((c / nc) | 0, c % nc).filter((d) => !links[c].has(d)); if (opts.length) link(c, opts[Math.floor(R() * opts.length)]); }
+  }
+  // the longest route: the farthest cell from anywhere, then the farthest from that
+  const bfs = (s0) => { const d = new Int32Array(N).fill(-1), from = new Int32Array(N).fill(-1), q = [s0]; d[s0] = 0; for (let h = 0; h < q.length; h++) for (const b of links[q[h]]) if (d[b] < 0) { d[b] = d[q[h]] + 1; from[b] = q[h]; q.push(b); } let far = s0; for (let c = 0; c < N; c++) if (d[c] > d[far]) far = c; return { far, from }; };
+  const a = bfs(0).far, { far: b, from } = bfs(a), onPath = new Uint8Array(N), pathLinks = new Set();
+  for (let c = b; c >= 0; c = from[c]) { onPath[c] = 1; if (from[c] >= 0) pathLinks.add(c + ',' + from[c]).add(from[c] + ',' + c); }
+  const cs = cols(l, [0, 1]), wall = cs[0], room = cs[1 % cs.length], pc = col2(l), H2 = nr * p, out = new Int16Array(W * Hs).fill(wall);
+  const set = (r, c, cell, other) => { if (r >= Hs || c < 0 || c >= W) return; out[r * W + c] = pc >= 0 && (other == null ? onPath[cell] : pathLinks.has(cell + ',' + other)) ? pc : room; };
+  for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++) {
+    const c0 = id(i, j), r0 = i * p + 1, y0 = off + j * p + 1;
+    for (let u = 0; u < cw; u++) for (let v = 0; v < cw; v++) set(r0 + u, y0 + v, c0);
+    if (links[c0].has(id(i + 1, j))) for (let v = 0; v < cw; v++) set(pmod(r0 + cw, H2), y0 + v, c0, id(i + 1, j));
+    if (j + 1 < nc && links[c0].has(id(i, j + 1))) for (let u = 0; u < cw; u++) set(r0 + u, y0 + cw, c0, id(i, j + 1));
+  }
+  return out;
+}
+
 // ---------- shared runner ----------
-const RUN = { wfc: wfcEngine, rd: rdEngine, knot: knotEngine, marble: marbleEngine, patch: patchEngine };
+const RUN = { wfc: wfcEngine, rd: rdEngine, knot: knotEngine, marble: marbleEngine, patch: patchEngine, glass: glassEngine, contour: contourEngine, frost: frostEngine, life: lifeEngine, vine: vineEngine, ripple: rippleEngine, cords: cordEngine, sand: sandEngine, sashiko: sashikoEngine, maze: mazeEngine };
 const cache = new Map();
 // l: layer; pal: palette hex list; tile: {w, h, g} of the first tile-grid layer, if any.
 export function runEngine(l, W, H, pal, tile) {
@@ -378,8 +759,12 @@ export function runEngine(l, W, H, pal, tile) {
   if (eng === 'wfc') P = P || 64;
   if (eng === 'rd') P = P || 64;
   if (eng === 'knot') { const s = Math.max(2, l.tsize | 0 || 5); P = P ? Math.max(s, Math.round(P / s) * s) : Math.ceil(H / s) * s; }
-  P = Math.max(4, Math.min(P || H, H, eng === 'wfc' ? 200 : eng === 'rd' ? 240 : 1500));
-  const key = JSON.stringify([l.engine, l.sample, l.n, l.aug, l.rd, l.scale, l.iters, l.knot, l.tsize, l.thick, l.marble, l.drops, l.dsize, l.comb, l.minb, l.fills, l.seams, l.sym, l.cfield, l.cregion, l.lsort, l.colors, l.colors2, l.seed, W, P, pal, eng === 'wfc' && l.sample === 'tile' ? tile : 0]);
+  // stitch rows and maze cells must fit a whole number of times into one repeat
+  const unit = eng === 'sashiko' ? 2 * Math.max(2, Math.min(5, l.ssize | 0 || 3)) : eng === 'maze' ? Math.max(1, Math.min(3, l.corr | 0 || 1)) + 1 : 0;
+  if (unit) P = Math.max(unit * 2, Math.round((P || H) / unit) * unit);
+  P = Math.max(4, Math.min(P || H, unit ? Math.ceil(H / unit) * unit : H, eng === 'wfc' ? 200 : eng === 'rd' ? 240 : eng === 'frost' || eng === 'sand' ? 600 : 1500));
+  const { id, on, name, opacity, mask, ...set } = l;
+  const key = JSON.stringify([set, W, P, pal, eng === 'wfc' && l.sample === 'tile' ? tile : 0]);
   let hit = cache.get(key);
   if (!hit) {
     const ctx = { labs: pal.map(hexToLab), tile, note: '' };

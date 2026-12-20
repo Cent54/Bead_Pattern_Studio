@@ -41,6 +41,10 @@ export const COLORWAYS = [
   { n: 'Violet night', c: [P('#141014', 'Matte black', 'matte'), P('#c04fc0', 'Orchid'), P('#8e1f4f', 'Wine'), P('#e07ad0', 'Pink'), P('#4b4b4b', 'Grey', 'matte'), P('#6a2c91', 'Purple'), P('#ff9ec7', 'Light pink'), P('#d4af37', 'Gold', 'metallic')] },
   { n: 'Teal & gold', c: [P('#7fd6cc', 'Aqua'), P('#151515', 'Opaque black'), P('#e8cf6a', 'Gold', 'metallic'), P('#ffffff', 'White'), P('#2a8a80', 'Teal'), P('#c0392b', 'Red'), P('#f4a259', 'Peach'), P('#3d5a80', 'Blue')] },
   { n: 'Lilac & fern', c: [P('#f6f2f7', 'Opaque white'), P('#b48ad6', 'Lilac'), P('#1f6b4f', 'Fern green'), P('#c9a227', 'Gold', 'metallic'), P('#e7d8f2', 'Pale lilac', 'pearl'), P('#7d4fa5', 'Purple'), P('#9ccf9a', 'Mint'), P('#5c4033', 'Brown', 'matte')] },
+  { n: 'Maasai', c: [P('#f4f1ea', 'Opaque white'), P('#c62026', 'Red'), P('#1f4e9c', 'Royal blue'), P('#1f7a3e', 'Green'), P('#e8771e', 'Orange'), P('#f2c230', 'Yellow'), P('#151515', 'Black'), P('#5fb3e6', 'Sky blue')] },
+  { n: 'Kenya flag', c: [P('#f7f7f4', 'White'), P('#141414', 'Black'), P('#b5121b', 'Flag red'), P('#006b2d', 'Flag green'), P('#7a0a0a', 'Dark red'), P('#3c9a4c', 'Leaf green'), P('#c9c9c4', 'Silver', 'metallic'), P('#efe6d2', 'Cream')] },
+  { n: 'Ndebele brights', c: [P('#f6f4ee', 'Opaque white'), P('#121212', 'Black'), P('#d7262e', 'Red'), P('#f6c719', 'Yellow'), P('#1d5fb8', 'Blue'), P('#2a8c4a', 'Green'), P('#e05b9c', 'Pink'), P('#6cc3e8', 'Light blue')] },
+  { n: 'Zulu love letter', c: [P('#f5f3ee', 'White'), P('#151515', 'Black'), P('#c81e2b', 'Red'), P('#1e55a5', 'Blue'), P('#f0c419', 'Yellow'), P('#2e8b46', 'Green'), P('#e7779f', 'Pink'), P('#6e3b23', 'Brown', 'matte')] },
 ];
 
 export const clone = (o) => JSON.parse(JSON.stringify(o));

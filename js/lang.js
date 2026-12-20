@@ -224,6 +224,37 @@ export const UNITS = {
     const L = Math.max(3, nums[0] || h + 2), b = bm(L, h), mid = (h - 1) / 2;
     return each(b, (x, y) => { const u = (x + 0.5) / L * 2 - 1, v = Math.abs((y + 0.5 - h / 2) / (h / 2)); if (v > 1 - Math.abs(u) ** 1.6) return 0; return Math.abs(y - mid) < 0.6 ? 2 : 1; });
   } },
+  shield: { n: 'Maasai shield', args: 'length', g(h, w, nums) {
+    // an oval along the band: dark rim, a stripe down its long middle, a boss across the centre
+    const L = Math.max(5, nums[0] || Math.round(h * 1.7)), b = bm(L, h), cx = (L - 1) / 2, cy = (h - 1) / 2;
+    return each(b, (x, y) => {
+      const u = (x - cx) / (L / 2), v = (y - cy) / (h / 2), d = u * u + v * v;
+      if (d > 1.02) return 0;
+      if (d > 0.6 || Math.abs(y - cy) < 0.6) return 1;
+      if (Math.abs(x - cx) < 0.6 && h >= 7) return 3;
+      return Math.abs(u) > 0.45 && Math.abs(v) > 0.3 && h >= 7 ? 3 : 2;
+    });
+  } },
+  house: { n: 'Ndebele house', args: 'length', g(h, w, nums) {
+    // a stepped gable over a wall with a door and two windows, every part outlined
+    const L = Math.max(5, nums[0] || h), b = bm(L, h), roof = Math.max(1, Math.floor(h / 3)), cx = (L - 1) / 2;
+    const inside = (x, y) => x >= 0 && y >= 0 && x < L && y < h && (y >= roof || Math.abs(x - cx) <= ((y + 1) * (L / 2)) / roof);
+    each(b, (x, y) => (inside(x, y) ? 2 : 0));
+    each(b, (x, y) => (inside(x, y) && (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) ? 1 : 0));
+    const door = Math.max(1, Math.floor(h / 3));
+    for (let y = h - 1 - door; y < h - 1; y++) for (let x = Math.floor(cx); x <= Math.ceil(cx); x++) set(b, x, y, 3);
+    if (L >= 9 && h >= 7) for (const wx of [2, L - 3]) set(b, wx, roof + 1, 3);
+    return b;
+  } },
+  razor: { n: 'Ndebele razor blade', args: 'length', g(h, w, nums) {
+    // a long blade with notched ends and a slot down the middle
+    const L = Math.max(5, nums[0] || Math.round(h * 1.6)), b = bm(L, h), cy = (h - 1) / 2;
+    const inside = (x, y) => x >= 0 && y >= 0 && x < L && y < h && !((x === 0 || x === L - 1) && Math.abs(y - cy) < h / 4);
+    each(b, (x, y) => (inside(x, y) ? 2 : 0));
+    each(b, (x, y) => (inside(x, y) && (!inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1)) ? 1 : 0));
+    for (let x = 2; x < L - 2; x++) if (h >= 5) set(b, x, Math.round(cy), 3);
+    return b;
+  } },
   frame: { n: 'Framed block', args: 'length', g(h, w, nums) {
     const L = Math.max(3, nums[0] || h), b = bm(L, h);
     return each(b, (x, y) => {
@@ -642,6 +673,11 @@ export const STYLES = {
   staircase: 'Staircase checks',
   folk: 'Folk embroidery',
   tiny: 'Narrow loom (5–7 wide)',
+  // African beadwork
+  maasai: 'Maasai collar blocks',
+  kenya: 'Kenyan shield & flag colours',
+  ndebelehouse: 'Ndebele houses & razor blades',
+  zulu: 'Zulu love letter',
   any: 'Mix of everything',
 };
 export function writeScript(style, seed, W, np = 8) {
@@ -859,6 +895,43 @@ export function writeScript(style, seed, W, np = 8) {
       lines.push(`repeat r ${g(1)} c ${g(1)}`);
       break;
     }
+    case 'maasai': {
+      // blocks of strong colour parted by white rows, red leading, a diamond or shield at the heart
+      lines[1] = `ground ${A}`;
+      edg('solid', B, 1);
+      if (W >= 11) edg(pick(['checks', 'dots']), `${C}/${A}`, 1);
+      const k = pick([2, 3, 4]), heart = pick([`diamond(nest):${B}/${C}`, `diamond(solid):${D}`, `shield:${G}/${B}/${F}`, `checks(4, 1):${B}/${A}`]);
+      lines.push(`b = bar(${k}):${B} | bar(${k}):${C} | bar(${k}):${B} | bar(${k}):${D} | bar(${k}):${B} | bar(${k}):${E}`);
+      lines.push(`repeat b line:${A} b line:${A} ${heart} line:${A} b line:${A}`);
+      break;
+    }
+    case 'kenya': {
+      // the flag's colours: black edges, white lines, a red field, shields, green between
+      lines[1] = `ground ${C}`;
+      edg('solid', B, 1);
+      edg('solid', A, 1);
+      lines.push(`repeat shield:${B}/${A}/${C} gap(1) ${pick([`dot(1):${D}`, `diamond(solid):${D}`, `x:${D}`])} gap(1)`);
+      break;
+    }
+    case 'ndebelehouse': {
+      // every shape outlined in black, bright flat fills on white
+      lines[1] = `ground ${A}`;
+      edg('solid', B, 1);
+      lines.push(`h = house:${B}/${C}/${D} | house:${B}/${E}/${F} | house:${B}/${D}/${E} | house:${B}/${G}/${C}`);
+      lines.push(`r = razor:${B}/${D}/${C} | razor:${B}/${E}/${G} | stepd(solid):${B} | frame:${B}/${F}/${C}`);
+      lines.push(`repeat h gap(1) r gap(1)`);
+      break;
+    }
+    case 'zulu': {
+      // a love letter: rows of triangles and diamonds on white, each shape in one of seven colours
+      lines[1] = `ground ${A}`;
+      edg(pick(['solid', 'dashes']), B, 1);
+      lines.push(`up = tri:${C}@top | tri(nest):${C}/${G}@top | tri:${E}@top`);
+      lines.push(`dn = tri(down):${D}@bot | tri(down, nest):${D}/${F}@bot | tri(down):${F}@bot`);
+      lines.push(`m = diamond(solid):${C} | diamond(nest):${E}/${D} | hourglass:${B}/${G}`);
+      lines.push(`repeat up ${g(-1)} dn ${g(1)} m ${g(1)}`);
+      break;
+    }
     case 'tiny': {
       if (W >= 5) edg('solid', B);
       lines.push(`a = ${pick(['diamond(dot)', 'x', 'ring(dot)', 'flower(diag)', 'box', 'hourglass'])}:${C}/${D}`);
@@ -873,7 +946,93 @@ export function writeScript(style, seed, W, np = 8) {
 
 // ---------- random symmetric geometry ----------
 export const SYMS = { mirror2: 'Mirror both ways', across: 'Mirror top to bottom', along: 'Mirror end to end', rot: 'Half turn', glide: 'Glide (step and flip)', none: 'No symmetry' };
-export const GEO_FORMS = { frieze: 'Symmetric tiles', blobs: 'Soft shapes', sprites: 'Random little motifs', paths: 'Maze lines', shards: 'Triangles & diamonds', automaton: 'Cellular automaton' };
+export const GEO_FORMS = { frieze: 'Symmetric tiles', blobs: 'Soft shapes', sprites: 'Random little motifs', paths: 'Maze lines', shards: 'Triangles & diamonds', automaton: 'Cellular automaton', rings: 'Rings & targets', stars: 'Stars', waves: 'Wavy stripes', chevrons: 'Chevrons', argyle: 'Argyle', spirals: 'Spirals', sett: 'Plaid sett', halftone: 'Halftone dots', fractal: 'Fractals', scales: 'Fish scales' };
+// Shape generators: each draws one tile (P along × Hc across) from its own few random choices.
+// x, y are already folded by the symmetry; returns a colour slot, or -1 for clear.
+const SHAPES = {
+  rings(x, y, P, Hc, t, n, dens) {
+    const cx = (P - 1) / 2, cy = (Hc - 1) / 2, dx = Math.abs(x - cx) * t.ax, dy = Math.abs(y - cy);
+    const d = t.kind === 0 ? Math.hypot(dx, dy) : t.kind === 1 ? dx + dy : Math.max(dx, dy);
+    const band = Math.floor(d / t.rw + 0.5), solid = dens > 0.55;
+    if (!solid && band % 2) return -1;
+    return Math.floor(band / (solid ? 1 : 2)) % n;
+  },
+  stars(x, y, P, Hc, t, n, dens) {
+    const cx = (P - 1) / 2, cy = (Hc - 1) / 2, R = Math.min(cx, cy) + 0.6, th = Math.atan2(y - cy, x - cx) + t.rot, d = Math.hypot(x - cx, y - cy);
+    const rr = R * (t.inner + (1 - t.inner) * Math.pow(Math.abs(Math.cos((t.pts * th) / 2)), 2.5));
+    if (d <= rr) return Math.min(n - 1, Math.floor((d / (rr + 0.01)) * Math.min(n, 3)));
+    const cd = Math.min(Math.hypot(x, y), Math.hypot(P - 1 - x, y), Math.hypot(x, Hc - 1 - y), Math.hypot(P - 1 - x, Hc - 1 - y));
+    return dens > 0.45 && cd < 1.2 ? n - 1 : -1;
+  },
+  waves(x, y, P, Hc, t, n, dens) {
+    const s = y - (Hc - 1) / 2 - t.amp * Hc * Math.sin((2 * Math.PI * t.m * x) / P + t.ph), band = Math.floor(s / t.bw + 200);
+    if (dens < 0.6 && band % 2) return -1;
+    return Math.floor(band / (dens < 0.6 ? 2 : 1)) % n;
+  },
+  chevrons(x, y, P, Hc, t, n, dens) {
+    const s = x + t.k * Math.abs(y - (Hc - 1) / 2), band = Math.floor(s / t.bw), m = n + (dens < 0.5 ? 1 : 0), v = ((band % m) + m) % m;
+    return v >= n ? -1 : v;
+  },
+  argyle(x, y, P, Hc, t, n, dens) {
+    const u = (x + 0.5 - P / 2) / (P / 2), w = (y + 0.5 - Hc / 2) / (Hc / 2), inD = Math.abs(u) + Math.abs(w) <= 1;
+    const line = Math.abs(Math.abs(u) * (P / 2) - Math.abs(w) * (P / 2)) < 0.55 && (x + y) % 2 === 0;
+    if (line && n > 2 && dens > 0.35) return n - 1;
+    return inD ? 0 : n > 1 ? 1 : -1;
+  },
+  spirals(x, y, P, Hc, t, n, dens) {
+    const cx = (P - 1) / 2, cy = (Hc - 1) / 2, d = Math.hypot(x - cx, y - cy);
+    if (d > Math.min(cx, cy) + 1.2) return dens > 0.5 ? n - 1 : -1;
+    const a = (Math.atan2(y - cy, x - cx) / (2 * Math.PI)) * t.arms * t.dir + d / t.pitch, f = a - Math.floor(a);
+    return f < 0.5 ? Math.floor(a) % Math.max(1, Math.min(n, t.arms)) : -1;
+  },
+  sett(x, y, P, Hc, t, n, dens) {
+    const warp = t.across[y % t.across.length], weft = t.along[x % t.along.length];
+    return (x + y) % 2 === 0 ? warp : weft;
+  },
+  halftone(x, y, P, Hc, t, n, dens) {
+    const g = t.g, row = Math.floor(x / g), off = row % 2 ? g / 2 : 0, cx = row * g + g / 2, cy = Math.round((y - off) / g) * g + off;
+    const f = 1 - Math.hypot((cx - (P - 1) / 2) / (P / 2), (cy - (Hc - 1) / 2) / (Hc / 2)) / 1.2;
+    const r = g * 0.55 * Math.max(0.45, Math.min(1, f + dens - 0.3));
+    return Math.hypot(x - cx + 0.5 - 0.5, y - cy) <= r ? Math.max(0, Math.min(n - 1, Math.floor(f * n))) : -1;
+  },
+  fractal(x, y, P, Hc, t, n, dens) {
+    const xi = x + t.ox, yi = y + t.oy;
+    if (t.kind === 2) { const a = Math.abs(xi), b = Math.abs(yi); if (a & b) return -1; let c = 0; for (let v = a | b; v; v >>= 1) c += v & 1; return c % n; }
+    for (let j = 0, p = 1; j < 4; j++, p *= 3) {
+      const a = Math.floor(Math.abs(xi) / p) % 3, b = Math.floor(Math.abs(yi) / p) % 3;
+      const hole = t.kind === 0 ? a === 1 && b === 1 : !(a === 1 || b === 1);
+      if (hole) return t.kind === 0 ? (j + 1) % n || (dens > 0.5 ? 0 : -1) : -1;
+    }
+    return 0;
+  },
+  scales(x, y, P, Hc, t, n, dens) {
+    // scallops: each scale is a half disc; the nearest row ahead covers the ones behind it
+    const h = t.sp, w = t.w, R = w / 2 + 0.3, k0 = Math.ceil(x / h);
+    for (let k = k0; k <= k0 + 3; k++) {
+      const cx = k * h, off = ((k % 2) + 2) % 2 ? w / 2 : 0, cy = Math.round((y - off) / w) * w + off, d = Math.hypot(x - cx, y - cy);
+      if (x <= cx && d <= R) { if (R - d < 1) return 0; return n > 1 ? 1 + Math.min(n - 2, Math.floor((1 - d / R) * (n - 1) * (dens + 0.4))) : -1; }
+    }
+    return -1;
+  },
+};
+function shapeParams(form, P, Hc, ts, n, dens) {
+  const R = rng(ts * 31 + 7), pick = (a) => a[Math.floor(R() * a.length)];
+  const stripes = (len) => { const out = []; while (out.length < len) { const c = R() < 0.75 + dens * 0.2 ? Math.floor(R() * n) : -1, w = 1 + Math.floor(R() * 3); for (let k = 0; k < w; k++) out.push(c); } return out.slice(0, len); };
+  switch (form) {
+    case 'rings': return { kind: Math.floor(R() * 3), rw: pick([1, 1, 2]), ax: pick([1, 1, Hc / P]) };
+    case 'stars': return { pts: pick([4, 5, 6, 8]), inner: 0.35 + R() * 0.25, rot: pick([0, Math.PI / 2, R() * 3]) };
+    case 'waves': return { m: pick([1, 1, 2]), amp: 0.12 + R() * 0.2, bw: pick([1, 2, 2, 3]), ph: R() * 6.283 };
+    case 'chevrons': return { k: pick([0.5, 1, 1, 1.5]), bw: pick([1, 2, 2, 3]) };
+    case 'argyle': return {};
+    case 'spirals': return { arms: pick([1, 2, 3]), pitch: pick([2.5, 3, 4]), dir: R() < 0.5 ? 1 : -1 };
+    case 'sett': return { along: stripes(P), across: stripes(Hc) };
+    case 'halftone': return { g: pick([3, 3, 4]) };
+    case 'fractal': { const kind = Math.floor(R() * 3); return { kind, ox: kind === 2 ? -Math.floor(P / 2) : 0, oy: kind === 2 ? -Math.floor(Hc / 2) : 0 }; }
+    case 'scales': { const w = pick([6, 6, 8]); return { w, sp: P / Math.max(1, Math.round(P / (w / 2))) }; }
+  }
+  return {};
+}
+
 export const CA_RULES = { 90: 'Rule 90 · triangles', 150: 'Rule 150 · lace', 30: 'Rule 30 · wild', 45: 'Rule 45 · stripes', 73: 'Rule 73 · ladders', 105: 'Rule 105 · checks', 110: 'Rule 110 · webs', 126: 'Rule 126 · nests', 182: 'Rule 182 · knots' };
 
 // l: {form, sym, len, density, smooth, cell, rule, vary, outline, seed}, cols: palette indices
@@ -918,6 +1077,12 @@ export function geoCells(l, W, H, ncol) {
     const tileFor = (t) => {
       const ts = l.vary ? seed + t * 977 : seed;
       if (tiles.has(ts)) return tiles.get(ts);
+      if (SHAPES[l.form]) {
+        const t = shapeParams(l.form, P, Hc, ts, ncol, dens), res = new Int16Array(P * Hc);
+        for (let x = 0; x < P; x++) for (let y = 0; y < Hc; y++) { const [rx, ry] = rep(x, y); res[x * Hc + y] = SHAPES[l.form](rx, ry, P, Hc, t, ncol, dens); }
+        tiles.set(ts, res);
+        return res;
+      }
       const v = new Float32Array(P * Hc);
       const cx = (P - 1) / 2, cy = (Hc - 1) / 2;
       for (let x = 0; x < P; x++) for (let y = 0; y < Hc; y++) {

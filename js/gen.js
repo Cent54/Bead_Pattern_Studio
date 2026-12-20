@@ -1,6 +1,6 @@
 // gen.js: motif library, pixel fonts, procedural layers, ready-made designs.
 import { rng, hash2, fbm, BAYER4, clamp, newDoc, paletteFrom, COLORWAYS, BEADS } from './core.js';
-import { runEngine, ENGINES, ENGINE_NOTES, SAMPLES, RD, MARBLES, FILLS } from './engines.js';
+import { runEngine, ENGINES, ENGINE_NOTES, SAMPLES, RD, MARBLES, FILLS, GLASS, CONTOURS, FROSTS, LIFE, VINES, RIPPLES, CORDS, SANDS, SASHIKO, MAZES } from './engines.js';
 import { UNITS, runScript, geoCells, writeScript, STYLES, SYMS, GEO_FORMS, CA_RULES } from './lang.js';
 
 // ---------- pixel motifs ----------
@@ -28,6 +28,17 @@ export const PIX = {
   smiley: { n: 'Smiley', b: ['.11111.', '1111111', '11.1.11', '1111111', '1.111.1', '11...11', '.11111.'] },
   cat: { n: 'Cat', b: ['1.....1', '11...11', '1111111', '1.111.1', '1111111', '.11211.'] },
   bar: { n: 'Bar', b: ['11', '11', '11'] },
+  // Kenyan & Maasai motif library
+  'k-shield': { n: 'Maasai shield', g: 'Kenyan & Maasai', b: ['..11111..', '.1122211.', '111111111', '.1122211.', '..11111..'] },
+  'k-shield-l': { n: 'Large Maasai shield', g: 'Kenyan & Maasai', b: ['....11111....', '..112222211..', '.12212221221.', '1111111111111', '.12212221221.', '..112222211..', '....11111....'] },
+  'k-acacia': { n: 'Acacia tree', g: 'Kenyan & Maasai', b: ['.1111111.', '111111111', '.1.111.1.', '..1.1.1..', '...111...', '....1....', '....1....'] },
+  'k-cow': { n: 'Cow', g: 'Kenyan & Maasai', b: ['1.1......', '.11111111', '112111211', '.11111111', '.1.1..1.1', '.1.1..1.1'] },
+  'k-mountain': { n: 'Snow-capped mountain', g: 'Kenyan & Maasai', b: ['.....2.....', '....222....', '...12221...', '..1111111..', '.111111111.', '11111111111'] },
+  'k-sun': { n: 'Savanna sun', g: 'Kenyan & Maasai', b: ['1..1..1', '.1.1.1.', '..222..', '1122211', '..222..', '.1.1.1.', '1..1..1'] },
+  'k-hut': { n: 'Round hut (manyatta)', g: 'Kenyan & Maasai', b: ['...111...', '.1111111.', '111111111', '112222211', '112212211', '112212211'] },
+  'k-collar': { n: 'Beaded collar', g: 'Kenyan & Maasai', b: ['..11111..', '.1222221.', '121111121', '121222121', '121212121', '121222121', '121111121', '.1222221.', '..11111..'] },
+  'k-ladder': { n: 'Ladder band', g: 'Kenyan & Maasai', b: ['1111111', '1.1.1.1', '1111111'] },
+  'k-eye': { n: 'Diamond eye', g: 'Kenyan & Maasai', b: ['...1...', '.11211.', '1122211', '.11211.', '...1...'] },
   dot: { n: 'Dot', b: ['1'] },
   pair: { n: 'Dot pair', b: ['1', '.', '1'] },
   'heart-o': { n: 'Heart, outlined', b: ['.11.11.', '1221221', '1222221', '.12221.', '..121..', '...1...'] },
@@ -167,7 +178,8 @@ export function motifList(doc) {
   const out = [];
   for (const [id, m] of Object.entries(VEC)) out.push({ id: 'v:' + id, n: m.n, kind: 'vec', group: 'Shapes (any size)' });
   for (const [id, m] of Object.entries(GENM)) out.push({ id: 'g:' + id, n: m.n, kind: 'gen', group: 'Ancient & tribal (any size)' });
-  for (const [id, m] of Object.entries(PIX)) out.push({ id: 'p:' + id, n: m.n, kind: 'pix', group: 'Pixel motifs' });
+  const pix = Object.entries(PIX).map(([id, m]) => ({ id: 'p:' + id, n: m.n, kind: 'pix', group: m.g || 'Pixel motifs' }));
+  out.push(...pix.filter((m) => m.group === 'Pixel motifs'), ...pix.filter((m) => m.group !== 'Pixel motifs'));
   (doc?.custom || []).forEach((m, i) => out.push({ id: 'c:' + i, n: m.n || 'My motif ' + (i + 1), kind: 'custom', group: 'My motifs' }));
   return out;
 }
@@ -493,7 +505,7 @@ export const LAYERS = {
       S('n', 'Patch size', { 2: '2 × 2 (looser)', 3: '3 × 3 (closer to the sample)', 4: '4 × 4 (very close)' }, '3', { show: (p) => p.engine === 'wfc' }),
       S('aug', 'Also learn', { none: 'Only as drawn', mirror: 'Mirror images', all: 'Mirrors and turns' }, 'mirror', { show: (p) => p.engine === 'wfc' }),
       S('rd', 'Growth', Object.fromEntries(Object.entries(RD).map(([k, v]) => [k, v[2]])), 'coral', { show: (p) => p.engine === 'rd' }),
-      R('scale', 'Feature size', 0.4, 2, 0.6, { step: 0.1, show: (p) => p.engine === 'rd' }),
+      R('scale', 'Feature size', 0.4, 2, 0.6, { step: 0.1, show: (p) => ['rd', 'contour', 'ripple'].includes(p.engine) }),
       R('iters', 'Growth time', 500, 5000, 1500, { step: 250, show: (p) => p.engine === 'rd' }),
       S('knot', 'Tiles', { arcs: 'Arcs (Truchet)', diag: 'Diagonals (maze)', knot: 'Knotwork (over and under)', cross: 'Woven grid' }, 'arcs', { show: (p) => p.engine === 'knot' }),
       R('tsize', 'Tile size', 2, 12, 5, { show: (p) => p.engine === 'knot' }),
@@ -505,9 +517,32 @@ export const LAYERS = {
       S('fills', 'Block fills', FILLS, 'mixed', { show: (p) => p.engine === 'patch' }),
       R('minb', 'Smallest block', 1, 10, 3, { show: (p) => p.engine === 'patch' }),
       { k: 'seams', n: 'Seam lines in the line colour', t: 'check', d: false, show: (p) => p.engine === 'patch' },
-      S('cfield', 'Colour algorithm', { smooth: 'Smooth blend (error diffusion)', bands: 'Hard bands', dots: 'Even dots (ordered dither)', edge: 'Shapes with outlines' }, 'bands', { show: (p) => p.engine === 'rd' }),
-      { k: 'lsort', n: 'Order the colours from dark to light', t: 'check', d: true, show: (p) => p.engine === 'rd' },
-      S('cregion', 'Colour algorithm', { contrast: 'Most contrast (graph colouring)', gentle: 'Gentle neighbours', cycle: 'In order', random: 'Random' }, 'contrast', { show: (p) => ['knot', 'marble', 'patch'].includes(p.engine) }),
+      S('glass', 'Style', GLASS, 'glass', { show: (p) => p.engine === 'glass' }),
+      R('csize', 'Pane size', 2, 12, 5, { show: (p) => p.engine === 'glass' }),
+      S('contour', 'Style', CONTOURS, 'lines', { show: (p) => p.engine === 'contour' }),
+      R('levels', 'Levels', 2, 14, 6, { show: (p) => p.engine === 'contour' }),
+      S('frost', 'Grows from', FROSTS, 'frost', { show: (p) => p.engine === 'frost' }),
+      S('life', 'Rule', LIFE, 'maze', { show: (p) => p.engine === 'life' }),
+      R('gens', 'Generations', 1, 200, 40, { show: (p) => p.engine === 'life' }),
+      S('lcol', 'Colour by', { age: 'When each bead was born', regions: 'Areas (graph colouring)' }, 'age', { show: (p) => p.engine === 'life' }),
+      R('fill', 'How full', 5, 70, 30, { u: '%', show: (p) => ['frost', 'life'].includes(p.engine) }),
+      S('vine', 'Vine', VINES, 'leafy', { show: (p) => p.engine === 'vine' }),
+      R('vwave', 'Wave length', 6, 60, 22, { show: (p) => p.engine === 'vine' }),
+      S('ripple', 'Waves', RIPPLES, 'rings', { show: (p) => p.engine === 'ripple' }),
+      S('cords', 'Cords', CORDS, 'twist', { show: (p) => p.engine === 'cords' }),
+      R('ncords', 'How many cords', 2, 6, 3, { show: (p) => p.engine === 'cords' && p.cords !== 'braid' }),
+      R('cwidth', 'Cord width', 1, 5, 2, { show: (p) => p.engine === 'cords' }),
+      R('turns', 'One twist every', 4, 60, 18, { u: ' rows', show: (p) => p.engine === 'cords' }),
+      S('sand', 'Pile', SANDS, 'drops', { show: (p) => p.engine === 'sand' }),
+      R('grains', 'Grains per drop', 50, 5000, 800, { step: 50, show: (p) => p.engine === 'sand' && p.sand !== 'identity' }),
+      S('sashiko', 'Stitch rows', SASHIKO, 'random', { show: (p) => p.engine === 'sashiko' }),
+      R('ssize', 'Stitch length', 2, 5, 3, { show: (p) => p.engine === 'sashiko' }),
+      R('odds', 'Rows starting with a stitch', 0, 100, 50, { u: '%', show: (p) => p.engine === 'sashiko' && p.sashiko === 'random' }),
+      S('maze', 'Maze', MAZES, 'backtrack', { show: (p) => p.engine === 'maze' }),
+      R('corr', 'Path width', 1, 3, 1, { show: (p) => p.engine === 'maze' }),
+      S('cfield', 'Colour algorithm', { smooth: 'Smooth blend (error diffusion)', bands: 'Hard bands', dots: 'Even dots (ordered dither)', edge: 'Shapes with outlines' }, 'bands', { show: (p) => ['rd', 'ripple'].includes(p.engine) }),
+      { k: 'lsort', n: 'Order the colours from dark to light', t: 'check', d: true, show: (p) => ['rd', 'ripple', 'contour'].includes(p.engine) },
+      S('cregion', 'Colour algorithm', { contrast: 'Most contrast (graph colouring)', gentle: 'Gentle neighbours', cycle: 'In order', random: 'Random' }, 'contrast', { show: (p) => ['knot', 'marble', 'patch', 'glass', 'sashiko'].includes(p.engine) || (p.engine === 'life' && p.lcol === 'regions') }),
       S('sym', 'Symmetry', { none: 'None', across: 'Mirror top to bottom', along: 'Mirror each repeat end to end', both: 'Mirror both ways' }, 'none', { show: (p) => p.engine !== 'wfc' }),
       R('len', 'Repeat length (0 = automatic)', 0, 200, 0),
     ],
@@ -1309,6 +1344,36 @@ export const RECIPES = [
   { id: 'shards', n: 'Prism shards', make: () => ({ w: 12, h: 130, stitch: 'loom', cw: 4, layers: [
     L('fill', { colors: [0] }), L('sym', { form: 'shards', sym: 'mirror2', len: 12, tsize: 4, density: 65, colors: [1, 2, 3, 4], seed: 5 }),
   ] }) },
+  { id: 'targets', n: 'Rings & targets', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 18, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'rings', sym: 'mirror2', len: 15, density: 45, colors: [1, 2, 3, 4], seed: 2 }),
+  ] }) },
+  { id: 'starband', n: 'Star band', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 17, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'stars', sym: 'mirror2', len: 15, density: 55, colors: [3, 2, 1], seed: 4 }),
+  ] }) },
+  { id: 'wavy', n: 'Wavy stripes', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 4, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'waves', sym: 'none', len: 20, density: 45, colors: [1, 2, 3], seed: 3 }),
+  ] }) },
+  { id: 'chevrons2', n: 'Chevron stack', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 15, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'chevrons', sym: 'across', len: 16, density: 60, colors: [1, 2, 3, 4], seed: 2 }),
+  ] }) },
+  { id: 'argyle', n: 'Argyle', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 11, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'argyle', sym: 'mirror2', len: 18, density: 60, colors: [1, 2, 0], seed: 1 }),
+  ] }) },
+  { id: 'spiralband', n: 'Spirals', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 13, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'spirals', sym: 'rot', len: 15, density: 40, colors: [1, 2, 3], seed: 5 }),
+  ] }) },
+  { id: 'sett', n: 'Plaid sett', make: () => ({ w: 15, h: 120, stitch: 'loom', cw: 15, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'sett', sym: 'mirror2', len: 18, density: 70, colors: [1, 2, 3, 4], seed: 6 }),
+  ] }) },
+  { id: 'halftone', n: 'Halftone dots', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 19, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'halftone', sym: 'mirror2', len: 18, density: 60, colors: [1, 2, 3], seed: 2 }),
+  ] }) },
+  { id: 'carpet', n: 'Fractal carpet', make: () => ({ w: 15, h: 120, stitch: 'loom', cw: 16, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'fractal', sym: 'mirror2', len: 18, density: 60, colors: [1, 2, 3], seed: 1 }),
+  ] }) },
+  { id: 'fishscales', n: 'Fish scales', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 10, layers: [
+    L('fill', { colors: [0] }), L('sym', { form: 'scales', sym: 'none', len: 18, density: 40, colors: [1, 2, 3], seed: 2 }),
+  ] }) },
   { id: 'automaton', n: 'Rule 90 lace', make: () => ({ w: 15, h: 130, stitch: 'loom', cw: 6, layers: [
     L('fill', { colors: [0] }), L('sym', { form: 'automaton', rule: '90', len: 16, colors: [1, 2, 3], seed: 1 }),
   ] }) },
@@ -1343,6 +1408,36 @@ export const RECIPES = [
   { id: 'quilt', n: 'Patchwork quilt', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 11, layers: [
     L('engine', { engine: 'patch', minb: 3, fills: 'mixed', colors: [1, 2, 3, 4, 5], colors2: [0], seams: false, cregion: 'contrast', seed: 7 }),
   ] }) },
+  { id: 'glassy', n: 'Stained glass', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 10, layers: [
+    L('engine', { engine: 'glass', glass: 'glass', csize: 5, colors: [1, 2, 3, 4, 5], colors2: [0], cregion: 'contrast', seed: 3 }),
+  ] }) },
+  { id: 'topo', n: 'Contour map', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 3, layers: [
+    L('engine', { engine: 'contour', contour: 'both', levels: 5, scale: 1.8, colors: [0, 2, 3, 4], colors2: [1], lsort: true, seed: 4 }),
+  ] }) },
+  { id: 'frosty', n: 'Hoar frost', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 9, layers: [
+    L('engine', { engine: 'frost', frost: 'tree', fill: 30, colors: [0, 1, 2, 3], seed: 5 }),
+  ] }) },
+  { id: 'lifemaze', n: 'Life maze', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 13, layers: [
+    L('engine', { engine: 'life', life: 'maze', gens: 60, fill: 40, lcol: 'age', colors: [0, 1, 2, 3], seed: 6 }),
+  ] }) },
+  { id: 'vines', n: 'Flowering vine', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 17, layers: [
+    L('engine', { engine: 'vine', vine: 'flowering', vwave: 24, colors: [0, 1, 2, 3], seed: 2 }),
+  ] }) },
+  { id: 'quasi', n: 'Quasicrystal', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 18, layers: [
+    L('engine', { engine: 'ripple', ripple: 'quasi5', scale: 1, colors: [0, 1, 2, 3], cfield: 'bands', lsort: true, seed: 8 }),
+  ] }) },
+  { id: 'rope', n: 'Twisted rope', make: () => ({ w: 11, h: 120, stitch: 'loom', cw: 15, layers: [
+    L('engine', { engine: 'cords', cords: 'twist', ncords: 3, cwidth: 3, turns: 20, colors: [0, 1, 2, 3], colors2: [], seed: 1 }),
+  ] }) },
+  { id: 'sandpile', n: 'Sandpile mandalas', make: () => ({ w: 15, h: 120, stitch: 'loom', cw: 20, layers: [
+    L('engine', { engine: 'sand', sand: 'drops', grains: 500, colors: [0, 1, 2, 3], seed: 1 }),
+  ] }) },
+  { id: 'hitomezashi', n: 'Hitomezashi', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 18, layers: [
+    L('engine', { engine: 'sashiko', sashiko: 'diamonds', ssize: 2, colors: [0, 2], colors2: [1], cregion: 'contrast', seed: 1 }),
+  ] }) },
+  { id: 'labyrinth', n: 'Maze with its path', make: () => ({ w: 13, h: 120, stitch: 'loom', cw: 16, layers: [
+    L('engine', { engine: 'maze', maze: 'backtrack', corr: 1, colors: [0, 1], colors2: [2], seed: 4 }),
+  ] }) },
   { id: 'paintedtile', n: 'Painted tile', make: () => ({ w: 9, h: 120, stitch: 'loom', cw: 4, layers: [
     L('fill', { colors: [0] }),
     L('tilegrid', { tw: 9, th: 9, gw: 9, gh: 9, mode: 'straight', place: 'tile', g: starterTile(9, 9, 1, 3) }),
@@ -1364,8 +1459,8 @@ const TAGS = {
   'Fades & textures': ['sunset', 'camo', 'leopard', 'dots', 'mosaic', 'ombre', 'rainbowfade', 'kaleido'],
   Words: ['name', 'morse', 'xoxo'],
   'Ancient & tribal': ['sampler', 'temple', 'keycross', 'arrowtri', 'fireleaf', 'baltic', 'kilim', 'andes', 'ndebele', 'piano'],
-  Engines: ['wfcmaze', 'wfckilim', 'coral', 'leopardrd', 'truchet', 'celtic', 'marbled', 'swirls', 'quilt', 'paintedtile'],
-  'Random geometry': ['symtiles', 'charms', 'maze', 'shards', 'automaton', 'softglide'],
+  Engines: ['wfcmaze', 'wfckilim', 'coral', 'leopardrd', 'truchet', 'celtic', 'marbled', 'swirls', 'quilt', 'glassy', 'topo', 'frosty', 'lifemaze', 'vines', 'quasi', 'rope', 'sandpile', 'hitomezashi', 'labyrinth', 'paintedtile'],
+  'Random geometry': ['symtiles', 'charms', 'maze', 'shards', 'automaton', 'softglide', 'targets', 'starband', 'wavy', 'chevrons2', 'argyle', 'spiralband', 'sett', 'halftone', 'carpet', 'fishscales'],
   'Loom bands': BAND_RECIPES.map((r) => r[0]),
 };
 for (const [t, ids] of Object.entries(TAGS)) for (const id of ids) { const r = RECIPES.find((x) => x.id === id); if (r) r.tag = t; }
@@ -1382,7 +1477,8 @@ export function recipeDoc(id) {
 // ---------- generators ----------
 // Colourways that suit each style (indices into COLORWAYS), and the band widths it is written for.
 const STYLE_CW = {
-  greek: [9, 1, 10], sampler: [0, 13], baltic: [10, 6], kilim: [8, 13, 4], andes: [4, 1], keys: [13], arrows: [13, 1], ndebele: [14], fire: [12],
+  greek: [9, 1, 10], sampler: [0, 13], baltic: [10, 6], kilim: [8, 13, 4], andes: [4, 1], keys: [13], arrows: [13, 1], ndebele: [14, 23], fire: [12],
+  maasai: [21], kenya: [22], ndebelehouse: [23], zulu: [24],
   confetti: [4, 5, 18, 12], chain: [1, 10, 19, 7], blossom: [17, 18, 2, 20], medallion: [13, 16, 12, 1], nordic: [10, 6, 0], plait: [10, 9, 13, 17],
   tartan: [9, 10, 12, 15], scrolls: [10, 19, 6, 17], rainbow: [4, 16, 8, 11], rickrack: [15, 20, 19, 7], rings: [19, 20, 1, 3], rosettes: [18, 15, 16],
   daisies: [18, 5, 11, 2], squares: [19, 1, 0], feathers: [16, 13, 12], ojo: [16, 4, 14], honeycomb: [10, 3, 1], staircase: [10, 3, 1, 14], folk: [15], tiny: [11, 2, 7, 3, 20],
@@ -1408,9 +1504,12 @@ export function geoDoc(form = 'any', seed = Math.floor(Math.random() * 1e9), pal
   const f = form === 'any' ? pick(Object.keys(GEO_FORMS)) : form;
   const w = pick([9, 11, 11, 12, 13, 15]), cw = Math.floor(R() * COLORWAYS.length);
   const nc = f === 'paths' ? 2 : 2 + Math.floor(R() * 3);
+  // the shape generators look best with symmetries that suit them, and a repeat about as long as the band is wide
+  const SHAPE_SYMS = { rings: ['mirror2', 'mirror2', 'none'], stars: ['mirror2', 'none', 'rot'], waves: ['none', 'none', 'glide'], chevrons: ['across', 'none'], argyle: ['mirror2'], spirals: ['none', 'rot'], sett: ['none', 'mirror2'], halftone: ['mirror2', 'none'], fractal: ['mirror2', 'none'], scales: ['none'] };
+  const shape = SHAPE_SYMS[f];
   const l = makeLayer('sym', {
-    form: f, sym: pick(f === 'sprites' ? ['along', 'along', 'mirror2'] : Object.keys(SYMS).slice(0, 5)), rule: pick(Object.keys(CA_RULES)), start: chance(0.6) ? 'one' : 'random',
-    len: f === 'automaton' ? pick([6, 10, 16, 24]) : pick([8, 10, 12, 14, 16]), density: 40 + Math.floor(R() * 30), smooth: f === 'frieze' ? pick([0, 0, 1]) : pick([0, 1, 2]), tsize: pick([3, 4, 5]),
+    form: f, sym: pick(shape || (f === 'sprites' ? ['along', 'along', 'mirror2'] : Object.keys(SYMS).slice(0, 5))), rule: pick(Object.keys(CA_RULES)), start: chance(0.6) ? 'one' : 'random',
+    len: f === 'automaton' ? pick([6, 10, 16, 24]) : shape ? Math.round(w * pick([1, 1.2, 1.5, 2])) : pick([8, 10, 12, 14, 16]), density: 40 + Math.floor(R() * 30), smooth: f === 'frieze' ? pick([0, 0, 1]) : pick([0, 1, 2]), tsize: pick([3, 4, 5]),
     cell: w >= 12 && chance(0.15) ? 2 : 1, vary: f === 'sprites' || chance(0.25), outline: f === 'sprites' && chance(0.4),
     colors: [1, 2, 3, 4, 5].slice(0, nc), colors2: [pick([6, 7])], seed: 1 + Math.floor(R() * 99999),
   });
@@ -1428,6 +1527,16 @@ export function engineDoc(engine = 'any', seed = Math.floor(Math.random() * 1e9)
   if (e === 'rd') Object.assign(p, { rd: pick(Object.keys(RD)), scale: pick([0.5, 0.6, 0.7, 0.8]), iters: 1500, colors: [0, 1, 2].slice(0, pick([2, 3])), cfield: pick(['bands', 'bands', 'edge', 'smooth']), lsort: true });
   if (e === 'knot') Object.assign(p, { knot: pick(['arcs', 'arcs', 'diag', 'knot', 'cross']), tsize: pick([4, 5, 6]), colors: [0, 2, 3, 4].slice(0, pick([2, 3, 4])), colors2: [1], cregion: pick(['contrast', 'contrast', 'gentle']), sym: pick(['none', 'across']) });
   if (e === 'marble') Object.assign(p, { marble: pick(Object.keys(MARBLES)), drops: 18 + Math.floor(R() * 40), dsize: pick([2.5, 3, 3.5, 4.5]), comb: pick([3, 4, 5, 7]), colors: [0, 1, 2, 3, 4].slice(0, pick([3, 4, 5])), cregion: pick(['contrast', 'contrast', 'cycle']), sym: chance(0.25) ? 'across' : 'none' });
+  if (e === 'glass') Object.assign(p, { glass: pick(Object.keys(GLASS)), csize: pick([3, 4, 5, 6]), colors: [1, 2, 3, 4, 5].slice(0, pick([3, 4, 5])), colors2: [0], cregion: pick(['contrast', 'contrast', 'gentle']) });
+  if (e === 'contour') Object.assign(p, { contour: pick(Object.keys(CONTOURS)), levels: pick([4, 5, 6, 8]), scale: pick([0.8, 1, 1.3]), colors: [0, 1, 2, 3, 4].slice(0, pick([3, 4, 5])), colors2: [pick([5, 6, 7])], lsort: true });
+  if (e === 'frost') Object.assign(p, { frost: pick(Object.keys(FROSTS)), fill: pick([18, 22, 26, 30]), colors: [0, 1, 2, 3].slice(0, pick([2, 3, 4])) });
+  if (e === 'life') Object.assign(p, { life: pick(Object.keys(LIFE)), gens: pick([20, 40, 60]), fill: pick([30, 40, 50]), lcol: chance(0.4) ? 'regions' : 'age', colors: [0, 1, 2, 3].slice(0, pick([2, 3, 4])) });
+  if (e === 'vine') Object.assign(p, { vine: pick(Object.keys(VINES)), vwave: Math.round(w * (1.5 + R())), colors: [0, 1, 2, 3] });
+  if (e === 'ripple') Object.assign(p, { ripple: pick(Object.keys(RIPPLES)), scale: pick([0.8, 1, 1.2]), colors: [0, 1, 2, 3].slice(0, pick([2, 3, 4])), cfield: pick(['bands', 'bands', 'edge', 'dots']), lsort: true });
+  if (e === 'cords') Object.assign(p, { cords: pick(Object.keys(CORDS)), ncords: pick([2, 3, 3, 4]), cwidth: pick([2, 2, 3]), turns: pick([14, 18, 24, 30]), colors: [0, 1, 2, 3, 4], colors2: chance(0.5) ? [5] : [] });
+  if (e === 'sand') Object.assign(p, { sand: pick(Object.keys(SANDS)), grains: pick([300, 600, 1000, 2000]), colors: [0, 1, 2, 3] });
+  if (e === 'sashiko') Object.assign(p, { sashiko: pick(Object.keys(SASHIKO)), ssize: pick([2, 3, 3]), odds: 50, colors: [0, 2, 3].slice(0, pick([2, 2, 3])), colors2: [1], cregion: 'contrast' });
+  if (e === 'maze') Object.assign(p, { maze: pick(Object.keys(MAZES)), corr: pick([1, 1, 2]), colors: [0, 1], colors2: chance(0.6) ? [2] : [] });
   if (e === 'patch') Object.assign(p, { minb: pick([2, 3, 3, 4]), fills: chance(0.6) ? 'mixed' : pick(Object.keys(FILLS)), colors: [1, 2, 3, 4, 5].slice(0, pick([3, 4, 5])), colors2: [0], seams: chance(0.3), cregion: pick(['contrast', 'contrast', 'gentle']), sym: chance(0.3) ? 'across' : 'none' });
   return newDoc({ name: ENGINES[e] + ' #' + (seed % 1000), w, h: 120, stitch: R() < 0.75 ? 'loom' : 'peyote', palette: pal ? pal.map((p) => ({ ...p })) : paletteFrom(cw, 8), layers: [makeLayer('engine', p)] });
 }
